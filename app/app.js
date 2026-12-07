@@ -136,7 +136,7 @@ function planCard(){
   const when=d===dk(Date.now())?'hoy':d===addD(dk(Date.now()),1)?'mañana':fdate(d);
   return `<div class="plan ${soon?'soon':''}"><span class="pill">Turno previsto</span><div style="font-size:20px;font-weight:600;margin-top:6px">${esc(cap(when))} a las <span class="num">${esc(x.start)}</span>${x.end?' – <span class="num">'+esc(x.end)+'</span>':''}</div>
   <div class="muted">${left>0?(soon?'¡Es casi la hora! Pulsa Entrar al empezar':'Empieza en '+until(left)):'Era a las '+esc(x.start)+': pulsa Entrar cuando empieces'}</div>
-  <div class="row-btns" style="margin-top:10px"><button data-ics="${d}">Aviso en el calendario</button><button data-plan="${d}">Cambiar</button></div></div>`;
+  <div class="row-btns" style="margin-top:10px"><button data-ics="${d}">Añadir aviso al calendario</button><button data-plan="${d}">Cambiar</button></div></div>`;
 }
 function openPlan(d){
   const x=d?S.plans[d]:null;S.planD=d||null;
@@ -145,14 +145,14 @@ function openPlan(d){
   <label for="pd">Día</label><input type="date" id="pd" value="${esc(def)}" ${x?'disabled':''}>
   <div class="two"><div><label for="ps">Entrada</label><input type="time" id="ps" value="${esc(x?.start||'')}" required></div><div><label for="pe">Salida (opcional)</label><input type="time" id="pe" value="${esc(x?.end||'')}"></div></div>
   <label for="pr">Avisarme antes</label><select id="pr">${[5,10,15,30,0].map(m=>`<option value="${m}" ${(x?.remind??5)===m?'selected':''}>${m?m+' minutos antes':'A la hora justa'}</option>`).join('')}</select>
-  <p class="muted" style="font-size:14px">El aviso lo da el Calendario de tu móvil: al guardar se abre el evento para añadirlo. Así suena aunque la app esté cerrada.</p>
-  <div class="acts"><button class="pri" data-do="plan">Guardar y crear aviso</button>${x?'<button data-do="unplan" class="warn">Quitar turno previsto</button>':''}<button data-do="cancel">Cancelar</button></div>`);
+  <p class="muted" style="font-size:14px">El aviso lo da el Calendario de tu móvil: con <b>Guardar y crear aviso</b> se abre el evento para añadirlo, y así suena aunque la app esté cerrada. Si no quieres aviso, usa <b>Guardar sin aviso</b>; podrás añadirlo más tarde.</p>
+  <div class="acts"><button class="pri" data-do="plan">Guardar y crear aviso</button><button data-do="plannoalarm">Guardar sin aviso</button>${x?'<button data-do="unplan" class="warn">Quitar turno previsto</button>':''}<button data-do="cancel">Cancelar</button></div>`);
 }
-async function savePlan(){
+async function savePlan(alarm=true){
   const d=S.planD||$('#pd').value,st=$('#ps').value,en=$('#pe').value,r=+$('#pr').value;
   if(!DATE.test(d)||!TIME.test(st))return toast('Falta el día o la hora de entrada');
   if(new Date(d+'T'+st).getTime()<Date.now()-36e5)return toast('Esa hora ya ha pasado');
-  try{await S.db.doc('plan/'+d).set(sanPlan({start:st,end:en,remind:r}));close();toast('Turno previsto guardado');icsOpen(d)}catch(e){fail(e)}
+  try{await S.db.doc('plan/'+d).set(sanPlan({start:st,end:en,remind:r}));close();toast(alarm?'Turno previsto guardado':'Turno previsto guardado, sin aviso');if(alarm)icsOpen(d)}catch(e){fail(e)}
 }
 function icsFor(d){
   const x=S.plans[d];const a=new Date(d+'T'+x.start);let b=x.end?new Date(d+'T'+x.end):new Date(a.getTime()+36e5);if(b<=a)b=new Date(b.getTime()+864e5);
@@ -432,7 +432,8 @@ async function sheetAct(d,b){
   if(d==='save')return saveEdit();
   if(d==='tips')return saveTips();
   if(d==='day')return saveDay();
-  if(d==='plan')return savePlan();
+  if(d==='plan')return savePlan(true);
+  if(d==='plannoalarm')return savePlan(false);
   if(d==='unplan'){try{await S.db.doc('plan/'+S.planD).delete();toast('Turno previsto quitado');close()}catch(e){fail(e)}return}
   if(d==='restore')return doRestore(b);
   if(d==='del')return askDel(S.edit.id);
