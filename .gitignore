@@ -1,0 +1,18 @@
+# Sistema / OS
+.DS_Store
+Thumbs.db
+# Editores / Editors
+.vscode/
+.idea/
+*.swp
+# Dependencias y pruebas locales / Local deps and tests
+node_modules/
+test-results/
+playwright-report/
+# Copias de datos personales: nunca al repositorio / Personal data backups: never commit
+*.json
+!app/manifest.webmanifest
+Copia*fichajes*
+Fichajes*.pdf
+Fichajes*.csv
+.env*
