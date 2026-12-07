@@ -27,6 +27,7 @@ Una app web instalable (PWA) para fichar tus horas desde el móvil, una alternat
 | | |
 |---|---|
 | **Fichar** | Entrada, pausa, vuelta y salida con un toque, y 8 segundos para deshacer. Al salir puedes apuntar las propinas y una nota. |
+| **Turnos previstos** | Programas la hora de entrada y la app no cuenta nada hasta que pulsas **Entrar**. El aviso llega como alarma del Calendario del móvil (5, 10, 15 o 30 minutos antes), aunque la app esté cerrada y sin enviar datos a ningún servidor. |
 | **Turnos de noche** | Un turno que pasa de medianoche cuenta en el día en que empezó. También admite turno partido. |
 | **Sueldo** | Puedes cobrar por horas o con sueldo fijo. Calcula horas extra, plus de nocturnidad (22:00–06:00, configurable), plus de festivos y domingos, bruto y neto estimados, y propinas. |
 | **Subidas de sueldo** | Puedes tener tarifas distintas según la fecha: cada turno se calcula con la que estaba vigente ese día. |

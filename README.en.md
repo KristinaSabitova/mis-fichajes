@@ -27,6 +27,7 @@ An installable web app (PWA) for clocking your working hours from your phone: a 
 | | |
 |---|---|
 | **Clock in/out** | Start, break, resume and finish with one tap, with an 8-second undo. When you clock out you can log tips and a note. |
+| **Planned shifts** | Schedule your start time; nothing is counted until you tap **Entrar** (clock in). The reminder arrives as a phone Calendar alarm (5, 10, 15 or 30 minutes before), even with the app closed and without sending data to any server. |
 | **Night shifts** | A shift that crosses midnight counts on the day it started. Split shifts are supported. |
 | **Pay** | Hourly or fixed monthly salary. Calculates overtime, night premium (22:00–06:00, configurable), holiday and Sunday premium, estimated gross and net pay, and tips. |
 | **Pay rises** | You can have different rates by date: each shift is paid at the rate in force that day. |
