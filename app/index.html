@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Fichajes">
+<meta name="theme-color" content="#7a1f2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Mis fichajes</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* VOICE: practical and calm, used in seconds at the start and end of a shift
+   IDEA: the punch clock on the wall plus the pay envelope at month end
+   PICTURE: wine band with the live clock, then a status card with giant action buttons
+   COLOUR and TYPE: wine band, white cards, teal = working, amber = break; Barlow + Barlow Condensed numerals
+   LAYOUT: one thumb-friendly column on phones, two columns on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#faf8f6,#141011);--ink:light-dark(#1d1416,#f4ecea);--mut:light-dark(#6d5f61,#b3a3a5);--card:light-dark(#fff,#1f191a);--line:light-dark(#e7dfdc,#372c2e);--wine:light-dark(#7a1f2b,#5a1620);--ok:light-dark(#0f7a63,#3cc59f);--pa:light-dark(#a86d12,#f0b546);--bad:light-dark(#b42318,#ff8a7a);--soft:light-dark(#eee8e6,#2c2425);--vac:light-dark(#2e6f8e,#6cb6d8);--baja:light-dark(#7d4b94,#c69be0);--fest:light-dark(#b0283b,#ff8b9b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.pri{background:var(--wine);color:#fff;border-color:transparent}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;width:100%}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--wine);color:#fff;padding:calc(20px + env(safe-area-inset-top)) 0 0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.top h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.05;font-weight:700}
+.top p{margin:2px 0 0;opacity:.8;font-size:15px}
+#clock{font-size:clamp(52px,14vw,96px);line-height:.9;font-weight:600;letter-spacing:-1px}
+nav{display:flex;gap:2px;margin-top:16px;overflow-x:auto;scrollbar-width:none}
+nav button{background:transparent;color:#fff;border:0;border-radius:10px 10px 0 0;opacity:.75;flex:none;padding:0 13px}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div><h1 id="biz">Mis fichajes</h1><p id="today"></p></div>
+      <div id="clock" class="num">--:--</div>
+    </div>
+    <nav id="tabs">
+      <button data-t="fichar" aria-current="true">Fichar</button>
+      <button data-t="calendario">Calendario</button>
+      <button data-t="registro">Registro</button>
+      <button data-t="resumen">Sueldo</button>
+      <button data-t="ajustes">Ajustes</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:20px 0 calc(60px + env(safe-area-inset-bottom))}
+.wrap{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+.duo{display:grid;gap:16px}
+@media(min-width:760px){.duo{grid-template-columns:1.2fr 1fr;align-items:start}}
+.stat{background:var(--card);border:1px solid var(--line);border-top:8px solid var(--soft);border-radius:16px;padding:20px}
+.stat.in{border-top-color:var(--ok)}.stat.pause{border-top-color:var(--pa)}
+.pill{display:inline-block;font-size:14px;font-weight:600;padding:3px 12px;border-radius:99px;background:var(--soft);color:var(--mut)}
+.in .pill{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pause .pill{background:color-mix(in srgb,var(--pa) 18%,transparent);color:var(--pa)}
+.big{font-size:clamp(56px,16vw,88px);line-height:1;font-weight:600;margin:10px 0 2px}
+.acts{display:grid;gap:10px;margin-top:18px}
+.acts button{min-height:68px;font-size:21px;border:0;border-radius:14px}
+.a-in{background:var(--ok);color:#fff}.a-pa{background:var(--pa);color:#1d1416}.a-out{background:var(--wine);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{margin:0 0 8px;font-size:18px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:14px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.tl li:last-child{border:0}
+.tl .num{font-size:22px;width:3.2em}
+.muted{color:var(--mut);font-size:15px}
+.warn{color:var(--bad)}
+.track{height:12px;border-radius:99px;background:var(--soft);margin-top:8px;position:relative;overflow:hidden}
+.fill{height:100%;background:var(--ok);border-radius:99px}.fill.over{background:var(--pa)}
+.goal{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--mut)}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sec-h h2{margin:0;font-size:24px;line-height:1.1}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.filters label{margin-top:0}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.r,th.r{text-align:right}
+tfoot td{font-weight:700}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--mut);margin-left:6px;white-space:nowrap}
+.bars{display:grid;gap:10px;margin-top:16px}
+.bar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.bar .hd{display:flex;justify-content:space-between;gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.kpis b{display:block;font-size:28px}
+.money{width:100%;border:0}
+.money td{padding:8px 0;border-bottom:1px solid var(--line)}
+.money tr.tot td{font-weight:700;font-size:20px;border-bottom:2px solid var(--ink)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:13px;color:var(--mut);text-align:center;padding:4px 0}
+.day{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:66px;padding:5px 6px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.day:focus-visible{outline:3px solid var(--ok)}
+.day.o{opacity:.35}
+.day.td{border:2px solid var(--ink)}
+.day .d{font-size:14px;font-weight:600}
+.day .num{font-size:17px;color:var(--ok);line-height:1}
+.day[data-k=vacaciones]{background:color-mix(in srgb,var(--vac) 18%,var(--card))}
+.day[data-k=baja]{background:color-mix(in srgb,var(--baja) 18%,var(--card))}
+.day[data-k=libre]{background:var(--soft)}
+.day[data-k=propios]{background:color-mix(in srgb,var(--pa) 18%,var(--card))}
+.day[data-k=festivo] .d{color:var(--fest)}
+.day .t{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mut);margin:12px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:420px){.day{min-height:54px;padding:4px}.day .t{display:none}.day .num{font-size:15px}}
+</style>
+<main class="wrap" id="main"><div class="empty">Cargando…</div></main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,5,6,.55);display:none;align-items:flex-end;justify-content:center;z-index:9;padding:12px}
+.ov.on{display:flex}
+@media(min-width:601px){.ov{align-items:center}}
+.sheet{background:var(--bg);border-radius:18px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto}
+.sheet h3{margin:0;font-size:24px;line-height:1.1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.sheet .acts button{min-height:52px;font-size:18px}
+body.locked nav{visibility:hidden}
+.lockc{max-width:460px;margin:8px auto 0}
+.linkb{background:none;border:0;color:var(--mut);text-decoration:underline;margin-top:8px;padding:0}
+body.veil main,body.veil .ov{filter:blur(18px)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(140px);background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:10;width:max-content;max-width:92vw;display:flex;gap:12px;align-items:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+#toast button{background:transparent;color:inherit;border:1px solid currentColor;min-height:38px}
+</style>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Deshacer</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
