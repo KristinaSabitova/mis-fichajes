@@ -19,7 +19,7 @@ const CUT=dk(Date.now()-100*864e5);
 const KL={in:'Entrada',pb:'Inicio de pausa',pe:'Fin de pausa',out:'Salida'};
 const DT={festivo:'Festivo',vacaciones:'Vacaciones',libre:'Libre',baja:'Baja',propios:'Asuntos propios'};
 const ABS=['vacaciones','baja','propios'];
-const S={db:null,dl:null,punch:[],days:{},cfg:{},tab:'fichar',ready:false,extra:null,r:{from:monday(Date.now()),to:dk(Date.now())},per:'month',pm:dk(Date.now()).slice(0,7),cm:dk(Date.now()).slice(0,7)};
+const S={db:null,dl:null,punch:[],days:{},plans:{},cfg:{},tab:'fichar',ready:false,extra:null,r:{from:monday(Date.now()),to:dk(Date.now())},per:'month',pm:dk(Date.now()).slice(0,7),cm:dk(Date.now()).slice(0,7)};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const dec=v=>v?esc(String(v).replace('.',',')):'';
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:n};
@@ -39,6 +39,7 @@ function sanP(p){
   if(p.edited)o.edited=nb(p.edited,0,TMAX);if(p.orig)o.orig=sanEv(p.orig);
   return o;
 }
+function sanPlan(x){if(!isObj(x)||!TIME.test(x.start))return null;return {start:x.start,end:TIME.test(x.end)?x.end:'',remind:[0,5,10,15,30].includes(x.remind)?x.remind:5}}
 function sanDay(d){if(!isObj(d)||!(d.type===''||Object.hasOwn(DT,d.type)))return null;return {type:d.type,note:str(d.note,100)}}
 function sanRate(r){if(!isObj(r)||!(DATE.test(r.from)))return null;return {from:r.from,mode:r.mode==='fijo'?'fijo':'hora',rate:nb(r.rate,0,1e4),salary:nb(r.salary,0,1e6),ot:nb(r.ot,0,1e4),night:nb(r.night,0,1e4),hol:nb(r.hol,0,1e4)}}
 function sanCfg(c){
@@ -122,6 +123,54 @@ function weekBlock(){
   return `<div class="card"><h3>Esta semana</h3><div class="num" style="font-size:40px;line-height:1">${dur(w)}</div>
   ${g?`<div class="track"><div class="fill ${w>g?'over':''}" style="width:${(w/max*100).toFixed(1)}%"></div><div class="goal" style="left:calc(${(g/max*100).toFixed(1)}% - 2px)"></div></div><p class="muted" style="margin:6px 0 0">${w>=g?'+'+dur(w-g)+' por encima de tus '+goalH()+' h':'Faltan '+dur(g-w)+' para tus '+goalH()+' h'}</p>`:`<p class="muted" style="margin:6px 0 0">Pon tus horas de contrato en Ajustes para ver cuánto te falta.</p>`}</div>`;
 }
+/* ---------- Turnos previstos ---------- */
+const planStart=d=>new Date(d+'T'+S.plans[d].start).getTime();
+function nextPlan(){
+  const now=Date.now();const worked=new Set(allP().map(p=>p.date));
+  return Object.keys(S.plans).filter(d=>!worked.has(d)&&planStart(d)>now-3*36e5).sort((a,b)=>planStart(a)-planStart(b))[0]||null;
+}
+const until=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m>=1440?Math.floor(m/1440)+' d '+Math.floor(m%1440/60)+' h':m>=60?Math.floor(m/60)+' h '+pad(m%60)+' min':m+' min'};
+function planCard(){
+  const d=nextPlan();if(!d)return `<button class="linkb" data-plan="">+ Programar el próximo turno</button>`;
+  const x=S.plans[d],t=planStart(d),left=t-Date.now(),soon=left<=x.remind*6e4;
+  const when=d===dk(Date.now())?'hoy':d===addD(dk(Date.now()),1)?'mañana':fdate(d);
+  return `<div class="plan ${soon?'soon':''}"><span class="pill">Turno previsto</span><div style="font-size:20px;font-weight:600;margin-top:6px">${esc(cap(when))} a las <span class="num">${esc(x.start)}</span>${x.end?' – <span class="num">'+esc(x.end)+'</span>':''}</div>
+  <div class="muted">${left>0?(soon?'¡Es casi la hora! Pulsa Entrar al empezar':'Empieza en '+until(left)):'Era a las '+esc(x.start)+': pulsa Entrar cuando empieces'}</div>
+  <div class="row-btns" style="margin-top:10px"><button data-ics="${d}">Aviso en el calendario</button><button data-plan="${d}">Cambiar</button></div></div>`;
+}
+function openPlan(d){
+  const x=d?S.plans[d]:null;S.planD=d||null;
+  const def=d||dk(Date.now());
+  open(`<h3>${x?'Cambiar turno previsto':'Programar turno'}</h3><p class="muted">No cuenta horas: solo te recuerda cuándo fichar. Las horas empiezan a contar cuando pulsas <b>Entrar</b>.</p>
+  <label for="pd">Día</label><input type="date" id="pd" value="${esc(def)}" ${x?'disabled':''}>
+  <div class="two"><div><label for="ps">Entrada</label><input type="time" id="ps" value="${esc(x?.start||'')}" required></div><div><label for="pe">Salida (opcional)</label><input type="time" id="pe" value="${esc(x?.end||'')}"></div></div>
+  <label for="pr">Avisarme antes</label><select id="pr">${[5,10,15,30,0].map(m=>`<option value="${m}" ${(x?.remind??5)===m?'selected':''}>${m?m+' minutos antes':'A la hora justa'}</option>`).join('')}</select>
+  <p class="muted" style="font-size:14px">El aviso lo da el Calendario de tu móvil: al guardar se abre el evento para añadirlo. Así suena aunque la app esté cerrada.</p>
+  <div class="acts"><button class="pri" data-do="plan">Guardar y crear aviso</button>${x?'<button data-do="unplan" class="warn">Quitar turno previsto</button>':''}<button data-do="cancel">Cancelar</button></div>`);
+}
+async function savePlan(){
+  const d=S.planD||$('#pd').value,st=$('#ps').value,en=$('#pe').value,r=+$('#pr').value;
+  if(!DATE.test(d)||!TIME.test(st))return toast('Falta el día o la hora de entrada');
+  if(new Date(d+'T'+st).getTime()<Date.now()-36e5)return toast('Esa hora ya ha pasado');
+  try{await S.db.doc('plan/'+d).set(sanPlan({start:st,end:en,remind:r}));close();toast('Turno previsto guardado');icsOpen(d)}catch(e){fail(e)}
+}
+function icsFor(d){
+  const x=S.plans[d];const a=new Date(d+'T'+x.start);let b=x.end?new Date(d+'T'+x.end):new Date(a.getTime()+36e5);if(b<=a)b=new Date(b.getTime()+864e5);
+  const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mis fichajes//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
+    'UID:turno-'+d+'@mis-fichajes','DTSTAMP:'+z(Date.now()),'DTSTART:'+z(a),'DTEND:'+z(b),
+    'SUMMARY:Turno de trabajo · fichar entrada','DESCRIPTION:Abre Mis fichajes y pulsa Entrar al empezar.'];
+  if(location.protocol==='https:')L.push('URL:'+location.origin+'/');
+  L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Ficha la entrada en Mis fichajes','TRIGGER:'+(x.remind?'-PT'+x.remind+'M':'PT0M'),'END:VALARM','END:VEVENT','END:VCALENDAR');
+  return L.join('\r\n')+'\r\n';
+}
+function icsOpen(d){
+  if(!S.plans[d])return;const blob=new Blob([icsFor(d)],{type:'text/calendar'});
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
+    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+  }else dlText('Turno '+d+'.ics',blob);
+}
+
 function vFichar(){
   if(!S.ready)return `<div class="empty">Conectando con tus datos…</div>`;
   const o=openShift();const c=o?.c;const st=c?.state||'out';const today=dk(Date.now());
@@ -134,7 +183,7 @@ function vFichar(){
   const earn=sc&&rateAt(shown.date).mode==='hora'&&rateAt(shown.date).rate?`<div class="muted" style="margin-top:4px">≈ <b class="num" style="font-size:20px;color:var(--ink)">${eur(shiftPay(shown,sc))}</b> brutos en este turno${sc.nw>6e4?' · '+dur(sc.nw)+' nocturnas':''}${sc.hw>6e4?' · '+dur(sc.hw)+' festivas':''}</div>`:'';
   return `<div class="duo"><div class="stat ${st==='out'?'':st}"><span class="pill">${lab}</span>
   <div class="big num">${dur(sc?sc.w:0)}</div><div class="muted ${old?'warn':''}">${old?'Turno sin cerrar desde '+fdate(o.p.date)+': corrígelo en Registro':sub}${sc&&sc.pa>0?' · pausas '+dur(sc.pa):''}</div>${earn}
-  <div class="acts">${btn}</div></div>
+  <div class="acts">${btn}</div>${st==='out'?'<div style="margin-top:14px">'+planCard()+'</div>':''}</div>
   <div style="display:grid;gap:16px">${weekBlock()}<div class="card"><h3>${o&&o.p.date!==today?'Turno de '+fdate(o.p.date):'Hoy'}</h3>${tl?`<ul class="tl">${tl}</ul>`:'<p class="muted" style="margin:0">Sin fichajes todavía.</p>'}${shown&&(shown.tips||shown.note)?`<p class="muted" style="margin:8px 0 0">${shown.tips?'Propinas: '+eur(shown.tips):''}${shown.tips&&shown.note?' · ':''}${esc(shown.note||'')}</p>`:''}</div></div></div>`;
 }
 async function punch(k){
@@ -159,13 +208,13 @@ function vCal(){
   const start=monday(dt(first));const end=addD(monday(dt(last)),6);const today=dk(Date.now());
   const byDate={};for(const p of rows(start,end)){byDate[p.date]=(byDate[p.date]||0)+calc(p).w}
   let cells='';for(let d=start;d<=end;d=addD(d,1)){const k=S.days[d]?.type||'';const w=byDate[d];
-    cells+=`<button class="day ${d.slice(0,7)!==S.cm?'o':''} ${d===today?'td':''}" data-day="${d}" data-k="${esc(k)}" aria-label="${fdate(d)}${k?', '+DT[k]:''}"><span class="d">${+d.slice(8)}</span>${w?`<span class="num">${hmm(w)}</span>`:''}<span class="t">${esc(DT[k]||'')}</span></button>`}
+    cells+=`<button class="day ${d.slice(0,7)!==S.cm?'o':''} ${d===today?'td':''}" data-day="${d}" data-k="${esc(k)}" aria-label="${fdate(d)}${k?', '+DT[k]:''}"><span class="d">${+d.slice(8)}</span>${w?`<span class="num">${hmm(w)}</span>`:S.plans[d]?`<span class="num pl">${esc(S.plans[d].start)}</span>`:''}<span class="t">${esc(DT[k]||'')}</span></button>`}
   const yr=String(y);let vac=0;for(const [d,v] of Object.entries(S.days))if(d.startsWith(yr)&&v.type==='vacaciones')vac++;
   const P=pay(first,last);
   const title=dt(first).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
   return `<div class="sec-h"><h2>${cap(title)}</h2><div class="row-btns"><button data-cm="-1" aria-label="Mes anterior">‹</button><button data-cm="0">Hoy</button><button data-cm="1" aria-label="Mes siguiente">›</button></div></div>
   <div class="cal">${['L','M','X','J','V','S','D'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
-  <div class="legend"><span><i style="background:color-mix(in srgb,var(--vac) 40%,transparent)"></i>Vacaciones</span><span><i style="background:var(--soft)"></i>Libre</span><span><i style="background:color-mix(in srgb,var(--baja) 40%,transparent)"></i>Baja</span><span><i style="background:color-mix(in srgb,var(--pa) 40%,transparent)"></i>Asuntos propios</span><span><i style="background:var(--fest)"></i>Festivo (número en rojo)</span></div>
+  <div class="legend"><span><i style="background:color-mix(in srgb,var(--vac) 40%,transparent)"></i>Vacaciones</span><span><i style="background:var(--soft)"></i>Libre</span><span><i style="background:color-mix(in srgb,var(--baja) 40%,transparent)"></i>Baja</span><span><i style="background:color-mix(in srgb,var(--pa) 40%,transparent)"></i>Asuntos propios</span><span><i style="background:var(--fest)"></i>Festivo (número en rojo)</span><span><i style="background:none;border:1px dashed var(--mut)"></i>Turno previsto (hora en gris)</span></div>
   <div class="kpis"><div><span class="muted">Horas del mes</span><b class="num">${hh(P.H)}</b></div><div><span class="muted">Días trabajados</span><b class="num">${new Set(P.list.map(p=>p.date)).size}</b></div><div><span class="muted">Vacaciones ${yr}</span><b class="num">${vac} / ${S.cfg.vac||30}</b></div></div>
   <p class="muted">Toca un día para marcar vacaciones, libre, baja o festivo, o para añadir o corregir un turno.</p>`;
 }
@@ -173,7 +222,7 @@ function openDay(d){
   const list=rows(d,d);const cur=S.days[d];S.dayD=d;
   open(`<h3>${cap(dt(d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}</h3>
   ${list.length?`<ul class="tl" style="margin-top:10px">${list.map(p=>{const c=calc(p);return `<li><span class="num">${c.st?hm(c.st):'—'}</span><span style="flex:1">${c.state==='out'&&c.en?'hasta '+hm(c.en):'abierto'} · ${dur(c.w)}</span><button data-ed="${esc(p.id)}">Editar</button></li>`}).join('')}</ul>`:'<p class="muted">Sin turnos este día.</p>'}
-  ${list.length?'':`<button data-new="${d}" style="width:100%;margin-top:4px">+ Añadir turno este día</button>`}
+  ${list.length?'':`<div class="row-btns" style="margin-top:4px"><button data-new="${d}">+ Turno ya trabajado</button><button data-plan="${S.plans[d]?d:'@'+d}">${S.plans[d]?'Turno previsto: '+esc(S.plans[d].start):'+ Programar turno'}</button></div>`}
   <label for="dty">Tipo de día</label><select id="dty"><option value="">Normal</option>${Object.entries(DT).map(([k,v])=>`<option value="${k}" ${cur?.type===k?'selected':''}>${v}</option>`).join('')}</select>
   <label for="dno">Nota del día</label><input id="dno" maxlength="100" value="${esc(cur?.note||'')}">
   <div class="acts"><button class="pri" data-do="day">Guardar día</button><button data-do="cancel">Cerrar</button></div>`);
@@ -218,6 +267,7 @@ async function saveEdit(){
   const i=$('#ei').value,o=$('#eo').value,pm=Math.max(0,+$('#ep').value||0),note=$('#en').value.trim();
   if(!date||!i)return toast('Falta la fecha o la hora de entrada');
   const ti=new Date(date+'T'+i).getTime();let to=o?new Date(date+'T'+o).getTime():null;if(to!=null&&to<=ti)to+=864e5;
+  if(ti>Date.now()+6e4||(to!=null&&to>Date.now()+6e4)){if(!p&&!o&&ti>Date.now()){close();S.plans[date]?openPlan(date):(openPlan(null),$('#pd').value=date,$('#ps').value=i);return toast('Es una hora futura: guárdalo como turno previsto')}return toast('No se pueden registrar horas futuras')}
   if(to!=null&&pm*6e4>=to-ti)return toast('Las pausas no pueden ocupar todo el turno');
   const id=p?p.id:date+'_'+ME;
   try{
@@ -331,7 +381,7 @@ async function saveRate(){
 }
 async function backup(){
   try{
-    const data={app:'mis-fichajes',v:2,at:new Date().toISOString(),config:S.cfg,punch:(await S.db.collection('punch').get()).docs.map(d=>({id:d.id,...d.data()})),day:(await S.db.collection('day').get()).docs.map(d=>({id:d.id,...d.data()}))};
+    const data={app:'mis-fichajes',v:2,at:new Date().toISOString(),config:S.cfg,punch:(await S.db.collection('punch').get()).docs.map(d=>({id:d.id,...d.data()})),day:(await S.db.collection('day').get()).docs.map(d=>({id:d.id,...d.data()})),plan:(await S.db.collection('plan').get()).docs.map(d=>({id:d.id,...d.data()}))};
     const env=await V.sealWithVault(data);
     await dlText('Copia cifrada fichajes '+dk(Date.now())+'.json',JSON.stringify({app:'mis-fichajes',enc:1,...env}));
     await S.db.doc('meta/backup').set({at:dk(Date.now())});S.lastBk=dk(Date.now());render();
@@ -356,6 +406,7 @@ async function doRestore(b){
   const d=S.rdata;b.disabled=true;b.textContent='Restaurando…';const ok=x=>x&&typeof x==='object'&&/^[\w.:@+~-]+$/.test(String(x.id||''));
   try{for(const p of d.punch){const s=sanP(p);if(s&&ok(p))await S.db.doc('punch/'+s.date+'_'+ME).set(s)}
     for(const p of (Array.isArray(d.day)?d.day:[])){const s=sanDay(p);if(s&&ok(p)&&DATE.test(p.id))await S.db.doc('day/'+p.id).set(s)}
+    for(const p of (Array.isArray(d.plan)?d.plan:[])){const x=sanPlan(p);if(x&&ok(p)&&DATE.test(p.id))await S.db.doc('plan/'+p.id).set(x)}
     if(d.config&&typeof d.config==='object')await S.db.doc('config/main').set(sanCfg(d.config));
     S.rdata=null;toast('Copia restaurada');close();loadExtra();
   }catch(e){fail(e)}
@@ -372,11 +423,14 @@ async function sheetAct(d,b){
   if(d==='save')return saveEdit();
   if(d==='tips')return saveTips();
   if(d==='day')return saveDay();
+  if(d==='plan')return savePlan();
+  if(d==='unplan'){try{await S.db.doc('plan/'+S.planD).delete();toast('Turno previsto quitado');close()}catch(e){fail(e)}return}
   if(d==='restore')return doRestore(b);
   if(d==='del'){if(!S.del){S.del=1;b.textContent='¿Seguro? Toca otra vez para borrar';return}try{await S.db.doc('punch/'+S.edit.id).delete();toast('Turno borrado');close()}catch(e){fail(e)}}
 }
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='rpf')openEncBackup();if(e.target.id==='npf')changePw()});
-$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.do)return sheetAct(b.dataset.do,b);if(b.dataset.ed)return openEdit(b.dataset.ed);if(b.dataset.new!==undefined)return openEdit(null,b.dataset.new)});
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.do)return sheetAct(b.dataset.do,b);if(b.dataset.ed)return openEdit(b.dataset.ed);if(b.dataset.new!==undefined)return openEdit(null,b.dataset.new);if(b.dataset.plan!==undefined)return planBtn(b.dataset.plan)});
+function planBtn(v){if(v.startsWith('@')){openPlan(null);$('#pd').value=v.slice(1);return}openPlan(v||null)}
 
 function render(){
   if(document.body.classList.contains('locked'))return;
@@ -393,6 +447,8 @@ $('#main').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.p){t.disabled=true;await punch(d.p);if(!sheetOpen())render();return}
   if(d.day)return openDay(d.day);
+  if(d.plan!==undefined)return planBtn(d.plan);
+  if(d.ics)return icsOpen(d.ics);
   if(d.cm){if(d.cm==='0')S.cm=dk(Date.now()).slice(0,7);else{const [y,m]=S.cm.split('-').map(Number);S.cm=dk(new Date(y,m-1+(+d.cm),1)).slice(0,7)}if(S.cm+'-01'<CUT&&!S.extra){S.r.from=S.cm+'-01';loadExtra()}return render()}
   if(d.ed)return openEdit(d.ed);
   if(d.new!==undefined)return openEdit(null,d.new);
@@ -450,7 +506,7 @@ const V=(()=>{
   }
   async function create(pw){
     salt=rnd(16);iter=ITER;key=await derive(pw,salt,iter);mem=Object.create(null);
-    try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(isObj(old))for(const [k,v] of Object.entries(old))if(/^(punch|day|config|meta)\/[\w.:@+~-]+$/.test(k))mem[k]=v}catch(e){}
+    try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(isObj(old))for(const [k,v] of Object.entries(old))if(/^(punch|day|config|meta|plan)\/[\w.:@+~-]+$/.test(k))mem[k]=v}catch(e){}
     await persist();try{localStorage.removeItem(OLD);localStorage.removeItem('misfichajes.lastBackup')}catch(e){}
   }
   async function check(pw){try{const e=parseEnv(JSON.parse(localStorage.getItem(KEY)));await unseal(await derive(pw,e.salt,e.iter),e);return true}catch(x){return false}}
@@ -519,6 +575,13 @@ function gate(mode,msg){
   setTimeout(()=>$('#g1')?.focus(),50);
 }
 
+/* turnos con entrada futura guardados por error como fichajes: pasan a ser turnos previstos */
+async function migrateFuture(){
+  try{const q=await S.db.collection('punch').get();const now=Date.now();
+    for(const d of q.docs){const p=sanP(d.data());if(!p||p.ev.length!==1||p.ev[0].k!=='in'||p.ev[0].t<=now+6e4)continue;
+      await S.db.doc('plan/'+p.date).set({start:hm(p.ev[0].t),end:'',remind:5});await S.db.doc('punch/'+d.id).delete()}
+  }catch(e){}
+}
 /* ---------- arranque ---------- */
 let started=false;
 function start(){
@@ -527,6 +590,8 @@ function start(){
   S.db.collection('punch').where('date','>=',CUT).onSnapshot(q=>{S.punch=q.docs.map(d=>{const s=sanP(d.data());return s&&{id:d.id,...s}}).filter(Boolean);S.ready=true;if(!sheetOpen())render()});
   S.db.collection('day').onSnapshot(q=>{const o={};for(const d of q.docs){const s=sanDay(d.data());if(s&&DATE.test(d.id))o[d.id]=s}S.days=o;if(!sheetOpen())render()});
   S.db.doc('config/main').onSnapshot(d=>{S.cfg=d.exists?sanCfg(d.data()):{};if(!sheetOpen())render()});
+  S.db.collection('plan').onSnapshot(q=>{const o={};for(const d of q.docs){const x=sanPlan(d.data());if(x&&DATE.test(d.id))o[d.id]=x}S.plans=o;if(!sheetOpen())render()});
+  migrateFuture();
   S.db.doc('meta/backup').get().then(d=>{const a=d.data()?.at;if(typeof a==='string'&&DATE.test(a))S.lastBk=a});
   /* autobloqueo: inactividad o segundo plano */
   let last=Date.now(),hidAt=0;const mins=()=>(S.cfg.lock||5)*6e4;
