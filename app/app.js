@@ -184,7 +184,7 @@ function vFichar(){
   return `<div class="duo"><div class="stat ${st==='out'?'':st}"><span class="pill">${lab}</span>
   <div class="big num">${dur(sc?sc.w:0)}</div><div class="muted ${old?'warn':''}">${old?'Turno sin cerrar desde '+fdate(o.p.date)+': corrígelo en Registro':sub}${sc&&sc.pa>0?' · pausas '+dur(sc.pa):''}</div>${earn}
   <div class="acts">${btn}</div>${st==='out'?'<div style="margin-top:14px">'+planCard()+'</div>':''}</div>
-  <div style="display:grid;gap:16px">${weekBlock()}<div class="card"><h3>${o&&o.p.date!==today?'Turno de '+fdate(o.p.date):'Hoy'}</h3>${tl?`<ul class="tl">${tl}</ul>`:'<p class="muted" style="margin:0">Sin fichajes todavía.</p>'}${shown&&(shown.tips||shown.note)?`<p class="muted" style="margin:8px 0 0">${shown.tips?'Propinas: '+eur(shown.tips):''}${shown.tips&&shown.note?' · ':''}${esc(shown.note||'')}</p>`:''}</div></div></div>`;
+  <div style="display:grid;gap:16px">${weekBlock()}<div class="card"><h3>${o&&o.p.date!==today?'Turno de '+fdate(o.p.date):'Hoy'}</h3>${tl?`<ul class="tl">${tl}</ul>`:'<p class="muted" style="margin:0">Sin fichajes todavía.</p>'}${shown&&(shown.tips||shown.note)?`<p class="muted" style="margin:8px 0 0">${shown.tips?'Propinas: '+eur(shown.tips):''}${shown.tips&&shown.note?' · ':''}${esc(shown.note||'')}</p>`:''}${shown?`<div class="row-btns" style="margin-top:12px"><button data-ed="${esc(shown.id)}">Corregir</button><button class="delb" data-delp="${esc(shown.id)}">Borrar turno</button></div>`:''}</div></div></div>`;
 }
 async function punch(k){
   if(!S.db)return;const o=openShift();const now=Date.now();
@@ -221,7 +221,7 @@ function vCal(){
 function openDay(d){
   const list=rows(d,d);const cur=S.days[d];S.dayD=d;
   open(`<h3>${cap(dt(d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}</h3>
-  ${list.length?`<ul class="tl" style="margin-top:10px">${list.map(p=>{const c=calc(p);return `<li><span class="num">${c.st?hm(c.st):'—'}</span><span style="flex:1">${c.state==='out'&&c.en?'hasta '+hm(c.en):'abierto'} · ${dur(c.w)}</span><button data-ed="${esc(p.id)}">Editar</button></li>`}).join('')}</ul>`:'<p class="muted">Sin turnos este día.</p>'}
+  ${list.length?`<ul class="tl" style="margin-top:10px">${list.map(p=>{const c=calc(p);return `<li><span class="num">${c.st?hm(c.st):'—'}</span><span style="flex:1">${c.state==='out'&&c.en?'hasta '+hm(c.en):'abierto'} · ${dur(c.w)}</span><button data-ed="${esc(p.id)}">Editar</button><button class="delb" data-delp="${esc(p.id)}" aria-label="Borrar turno">Borrar</button></li>`}).join('')}</ul>`:'<p class="muted">Sin turnos este día.</p>'}
   ${list.length?'':`<div class="row-btns" style="margin-top:4px"><button data-new="${d}">+ Turno ya trabajado</button><button data-plan="${S.plans[d]?d:'@'+d}">${S.plans[d]?'Turno previsto: '+esc(S.plans[d].start):'+ Programar turno'}</button></div>`}
   <label for="dty">Tipo de día</label><select id="dty"><option value="">Normal</option>${Object.entries(DT).map(([k,v])=>`<option value="${k}" ${cur?.type===k?'selected':''}>${v}</option>`).join('')}</select>
   <label for="dno">Nota del día</label><input id="dno" maxlength="100" value="${esc(cur?.note||'')}">
@@ -235,7 +235,7 @@ async function saveDay(){
 /* ---------- Registro ---------- */
 function vRegistro(){
   const r=S.r;const list=rows(r.from,r.to);let tw=0,tp=0,ti=0;
-  const tr=list.map(p=>{const c=calc(p);tw+=c.w;tp+=c.pa;ti+=+p.tips||0;return `<tr><td data-l="Fecha">${fdate(p.date)}${p.edited?'<span class="tag">corregido</span>':''}</td><td data-l="Entrada" class="num">${c.st?hm(c.st):'—'}</td><td data-l="Salida" class="num">${c.en&&c.state==='out'?hm(c.en):'<span class="warn">abierto</span>'}</td><td data-l="Pausas" class="r num">${dur(c.pa)}</td><td data-l="Trabajado" class="r num"><b>${dur(c.w)}</b></td><td data-l="Propinas" class="r num">${p.tips?eur(p.tips):''}</td><td data-l="Nota">${esc(p.note||'')}</td><td data-l=""><button data-ed="${esc(p.id)}">Editar</button></td></tr>`}).join('');
+  const tr=list.map(p=>{const c=calc(p);tw+=c.w;tp+=c.pa;ti+=+p.tips||0;return `<tr><td data-l="Fecha">${fdate(p.date)}${p.edited?'<span class="tag">corregido</span>':''}</td><td data-l="Entrada" class="num">${c.st?hm(c.st):'—'}</td><td data-l="Salida" class="num">${c.en&&c.state==='out'?hm(c.en):'<span class="warn">abierto</span>'}</td><td data-l="Pausas" class="r num">${dur(c.pa)}</td><td data-l="Trabajado" class="r num"><b>${dur(c.w)}</b></td><td data-l="Propinas" class="r num">${p.tips?eur(p.tips):''}</td><td data-l="Nota">${esc(p.note||'')}</td><td data-l=""><div class="row-btns"><button data-ed="${esc(p.id)}">Editar</button><button class="delb" data-delp="${esc(p.id)}" aria-label="Borrar turno del ${fdate(p.date)}">Borrar</button></div></td></tr>`}).join('');
   return `<div class="sec-h"><h2>Registro</h2><div class="row-btns"><button data-new="">+ Añadir turno</button><button data-csv="1">CSV</button></div></div>
   <div class="filters"><div><label for="rf">Desde</label><input type="date" id="rf" value="${esc(r.from)}"></div><div><label for="rt">Hasta</label><input type="date" id="rt" value="${esc(r.to)}"></div></div>
   ${r.from<CUT&&!S.extra?'<p class="muted">Cargando fechas antiguas…</p>':''}
@@ -260,7 +260,7 @@ function openEdit(id,date){
   <div class="two"><div><label for="et">Propinas (€)</label><input id="et" inputmode="decimal" value="${dec(p?.tips)}" placeholder="0,00"></div><div><label for="eb">Plus o bonus (€)</label><input id="eb" inputmode="decimal" value="${dec(p?.plus)}" placeholder="0,00"></div></div>
   <label for="en">Nota</label><input id="en" maxlength="140" value="${esc(p?.note||'')}" placeholder="Ej.: olvidé fichar la salida">
   <p class="muted" style="font-size:14px">Si la salida es menor que la entrada, cuenta como día siguiente. Deja la salida vacía si sigues trabajando. Al corregir, las pausas se guardan como un total.</p>
-  <div class="acts"><button class="pri" data-do="save">Guardar</button>${p?'<button data-do="del" class="warn">Borrar turno</button>':''}<button data-do="cancel">Cancelar</button></div>`);
+  <div class="acts"><button class="pri" data-do="save">Guardar</button>${p?'<button data-do="del" class="delb">Borrar turno</button>':''}<button data-do="cancel">Cancelar</button></div>`);
 }
 async function saveEdit(){
   const p=S.edit;const date=p?p.date:$('#ed').value;
@@ -418,7 +418,16 @@ async function changePw(){
   try{if(!await V.check(cur)){btn.disabled=false;btn.textContent='Cambiar contraseña';return err('La contraseña actual no es correcta')}
     await V.rekey(a);toast('Contraseña cambiada');close()}catch(e){btn.disabled=false;btn.textContent='Cambiar contraseña';err('No se pudo cambiar')}
 }
+function askDel(id){
+  const p=allP().find(x=>x.id===id);if(!p)return;const c=calc(p);S.delId=id;
+  open(`<h3>¿Borrar este turno?</h3><p class="muted">${esc(cap(fdate(p.date)))} · ${c.st?hm(c.st):'—'}${c.state==='out'&&c.en?' – '+hm(c.en):' (abierto)'} · ${dur(c.w)}${p.tips?' · propinas '+eur(p.tips):''}</p><p class="muted" style="font-size:15px">Podrás deshacerlo durante unos segundos.</p><div class="acts"><button class="a-out" data-do="delok">Sí, borrar turno</button><button data-do="cancel">Cancelar</button></div>`);
+}
+async function delShift(id){
+  const ref=S.db.doc('punch/'+id);try{const s0=await ref.get();if(!s0.exists)return close();const before=structuredClone(s0.data());
+    await ref.delete();close();toast('Turno borrado',async()=>{try{await ref.set(before);toast('Turno recuperado')}catch(e){fail(e)}})}catch(e){fail(e)}
+}
 async function sheetAct(d,b){
+  if(d==='delok')return delShift(S.delId);
   if(d==='cancel')return close();
   if(d==='save')return saveEdit();
   if(d==='tips')return saveTips();
@@ -426,10 +435,10 @@ async function sheetAct(d,b){
   if(d==='plan')return savePlan();
   if(d==='unplan'){try{await S.db.doc('plan/'+S.planD).delete();toast('Turno previsto quitado');close()}catch(e){fail(e)}return}
   if(d==='restore')return doRestore(b);
-  if(d==='del'){if(!S.del){S.del=1;b.textContent='¿Seguro? Toca otra vez para borrar';return}try{await S.db.doc('punch/'+S.edit.id).delete();toast('Turno borrado');close()}catch(e){fail(e)}}
+  if(d==='del')return askDel(S.edit.id);
 }
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='rpf')openEncBackup();if(e.target.id==='npf')changePw()});
-$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.do)return sheetAct(b.dataset.do,b);if(b.dataset.ed)return openEdit(b.dataset.ed);if(b.dataset.new!==undefined)return openEdit(null,b.dataset.new);if(b.dataset.plan!==undefined)return planBtn(b.dataset.plan)});
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.do)return sheetAct(b.dataset.do,b);if(b.dataset.ed)return openEdit(b.dataset.ed);if(b.dataset.delp)return askDel(b.dataset.delp);if(b.dataset.new!==undefined)return openEdit(null,b.dataset.new);if(b.dataset.plan!==undefined)return planBtn(b.dataset.plan)});
 function planBtn(v){if(v.startsWith('@')){openPlan(null);$('#pd').value=v.slice(1);return}openPlan(v||null)}
 
 function render(){
@@ -440,7 +449,8 @@ function render(){
   if(S.ready===null)h=`<div class="empty">Este navegador no deja guardar datos. Sal del modo privado o usa otro navegador.</div>`;
   else if(!S.ready&&S.tab!=='fichar')h=`<div class="empty">Conectando con tus datos…</div>`;
   else h={fichar:vFichar,calendario:vCal,registro:vRegistro,resumen:vResumen,ajustes:vAjustes}[S.tab]();
-  $('#main').innerHTML=(S.slow?'<p class="muted warn">Los datos tardan en llegar; lo que ves puede no estar al día.</p>':'')+h;
+  const ib=isIOS()&&!standalone()?'<p class="note">Estás usando Mis fichajes en Safari. Sus datos están separados de los de la app instalada en tu pantalla de inicio.</p>':'';
+  $('#main').innerHTML=ib+(S.slow?'<p class="muted warn">Los datos tardan en llegar; lo que ves puede no estar al día.</p>':'')+h;
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.tab=b.dataset.t;render()});
 $('#main').addEventListener('click',async e=>{
@@ -451,6 +461,7 @@ $('#main').addEventListener('click',async e=>{
   if(d.ics)return icsOpen(d.ics);
   if(d.cm){if(d.cm==='0')S.cm=dk(Date.now()).slice(0,7);else{const [y,m]=S.cm.split('-').map(Number);S.cm=dk(new Date(y,m-1+(+d.cm),1)).slice(0,7)}if(S.cm+'-01'<CUT&&!S.extra){S.r.from=S.cm+'-01';loadExtra()}return render()}
   if(d.ed)return openEdit(d.ed);
+  if(d.delp)return askDel(d.delp);
   if(d.new!==undefined)return openEdit(null,d.new);
   if(d.csv)return dlText('Fichajes '+S.r.from+' a '+S.r.to+'.csv',csv(S.r.from,S.r.to));
   if(d.csvp){const [f,tt]=period();return dlText('Fichajes '+f+' a '+tt+'.csv',csv(f,tt))}
@@ -547,11 +558,14 @@ const saver={async save({filename,data}){
 }};
 
 /* ---------- pantalla de bloqueo ---------- */
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function gate(mode,msg){
   document.body.classList.add('locked');
   const setup=mode==='setup';
   $('#main').innerHTML=`<div class="card lockc"><h2 style="margin:0 0 6px">${setup?'Protege tus datos':'Mis fichajes está bloqueada'}</h2>
   <p class="muted" style="margin:0">${setup?'Crea una contraseña. Con ella se cifran todos tus datos en este móvil. <b>No se puede recuperar</b>: si la olvidas, los datos se pierden.':'Escribe tu contraseña para abrir la app.'}</p>
+  ${setup&&isIOS()&&!standalone()?'<p class="note">Estás en <b>Safari</b>, no en la app del icono. Safari y la app instalada guardan los datos por separado: si ya usabas Mis fichajes desde el icono de tu pantalla de inicio, <b>ábrela desde allí</b> y tus datos seguirán intactos.</p>':setup?'<p class="note">Si ya usabas Mis fichajes en este móvil, comprueba que la abres desde el mismo sitio (el icono de la pantalla de inicio o el mismo navegador): cada uno guarda sus datos por separado. Aquí no hay nada borrado; es otro espacio vacío.</p>':''}
   <form id="gf"><input type="text" autocomplete="username" value="mis-fichajes" hidden>
   <label for="g1">${setup?'Nueva contraseña (mínimo 10 caracteres)':'Contraseña'}</label><input type="password" id="g1" autocomplete="${setup?'new-password':'current-password'}" required autofocus>
   ${setup?'<label for="g2">Repítela</label><input type="password" id="g2" autocomplete="new-password" required><p class="muted" style="font-size:14px">Consejo: una frase de 3 o 4 palabras que no tengan que ver contigo es fácil de recordar y muy difícil de adivinar.</p>':''}
