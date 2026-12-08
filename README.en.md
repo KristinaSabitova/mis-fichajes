@@ -41,7 +41,7 @@ An installable web app (PWA) for clocking your working hours from your phone: a 
 Your data **never leaves your phone**: no server, no accounts, no analytics, no third-party requests.
 
 - **AES-256-GCM encryption** of all data, with the key derived from your password using **PBKDF2-SHA256** (600,000 iterations). The password is never stored.
-- **Auto-lock** when idle or sent to the background. After several failed attempts, the wait between tries grows.
+- **Optional password**, which you can turn on or off in Settings. With it, the app **auto-locks** when idle or sent to the background, and after several failed attempts the wait between tries grows. Without it, data is still encrypted with a random, non-exportable key that only exists in that browser, but anyone with the unlocked phone can see it.
 - **Encrypted backups** using the same scheme.
 - **Strict CSP** with no inline scripts, **Subresource Integrity** on the libraries, and validation of every piece of incoming data.
 - **Security headers** (HSTS, `frame-ancestors`, COOP/COEP/CORP, Permissions-Policy) on the deployment.
@@ -56,7 +56,7 @@ Details, the tests that were run and the remaining risks are in [SECURITY.md](SE
 1. Open **https://mis-fichajes.pages.dev**.
    - **iPhone:** in Safari → Share → **Add to Home Screen**.
    - **Android:** in Chrome → ⋮ menu → **Install app**.
-2. Create your password (at least 10 characters).
+2. Create your password (at least 10 characters) or choose **Usar sin contraseña** (use without a password). You can change this at any time in Settings.
 3. In **Ajustes** (Settings), enter your contract hours, your pay and the premiums in your collective agreement.
 
 It installs like an app: its own icon, full screen, offline use, and data kept apart from Safari or Chrome. Deleting the icon deletes its data, so back up first.

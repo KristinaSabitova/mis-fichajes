@@ -12,7 +12,8 @@ Mis fichajes guarda datos personales (horarios, sueldo, propinas, ausencias) **s
 - AES-GCM de 256 bits. La clave se deriva con PBKDF2-SHA256 (600.000 iteraciones, lo que recomienda OWASP) y una sal aleatoria de 16 bytes.
 - Cada escritura usa un IV aleatorio nuevo de 12 bytes, con datos autenticados (AAD) propios de la app. Si alguien manipula el texto cifrado, el descifrado falla.
 - La clave no se puede exportar y vive solo en memoria. La contraseña no se guarda.
-- Las copias de seguridad usan el mismo esquema.
+- Las copias de seguridad usan el mismo esquema. Sin contraseña en la app, cada copia pide su propia contraseña, porque es un archivo que sale del móvil.
+- **Modo sin contraseña (opcional):** se usa una clave AES-256 aleatoria, generada con `extractable: false` y guardada en IndexedDB. Los datos siguen cifrados en reposo y la clave no se puede leer ni exportar, pero cualquiera con acceso al navegador desbloqueado puede abrir la app. Quitar la contraseña exige escribir la actual. Si la clave del navegador desaparece, la app no borra nada por su cuenta: avisa, y solo se empieza de cero escribiendo BORRAR.
 
 **Acceso**
 - Contraseña de al menos 10 caracteres.
@@ -74,7 +75,8 @@ Mis fichajes stores personal data (schedules, pay, tips, absences) **only on the
 - AES-GCM with a 256-bit key. The key is derived with PBKDF2-SHA256 (600,000 iterations, as OWASP recommends) and a random 16-byte salt.
 - Every write uses a fresh random 12-byte IV, with app-specific authenticated data (AAD). If someone tampers with the ciphertext, decryption fails.
 - The key cannot be exported and lives only in memory. The password is never stored.
-- Backups use the same scheme.
+- Backups use the same scheme. When the app has no password, each backup asks for its own password, because it is a file that leaves the phone.
+- **Password-less mode (optional):** a random AES-256 key, generated with `extractable: false` and stored in IndexedDB. Data stays encrypted at rest and the key cannot be read or exported, but anyone with access to the unlocked browser can open the app. Turning the password off requires the current one. If the browser key disappears, the app deletes nothing on its own: it warns you, and you only start over by typing BORRAR.
 
 **Access**
 - Password of at least 10 characters.

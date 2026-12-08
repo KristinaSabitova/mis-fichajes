@@ -41,7 +41,7 @@ Una app web instalable (PWA) para fichar tus horas desde el móvil, una alternat
 Tus datos **no salen nunca del móvil**: no hay servidor, cuentas, analítica ni peticiones a terceros.
 
 - **Cifrado AES-256-GCM** de todos los datos, con la clave derivada de tu contraseña por **PBKDF2-SHA256** (600.000 iteraciones). La contraseña no se guarda en ningún sitio.
-- **Bloqueo automático** cuando no la usas o pasa a segundo plano. Tras varios intentos fallidos, la espera entre intentos crece.
+- **Contraseña opcional**, que puedes activar o desactivar en Ajustes. Con ella, la app se **bloquea sola** cuando no la usas o pasa a segundo plano, y tras varios intentos fallidos la espera entre intentos crece. Sin ella, los datos se cifran igualmente con una clave aleatoria que no se puede exportar y solo existe en ese navegador, pero cualquiera con el móvil desbloqueado podrá verlos.
 - **Copias de seguridad cifradas** con el mismo esquema.
 - **CSP estricta** sin scripts en línea, **Subresource Integrity** en las librerías y validación de todo dato que entra.
 - **Cabeceras de seguridad** (HSTS, `frame-ancestors`, COOP/COEP/CORP, Permissions-Policy) en el despliegue.
@@ -56,7 +56,7 @@ Los detalles, las pruebas realizadas y los riesgos que quedan están en [SECURIT
 1. Abre **https://mis-fichajes.pages.dev**.
    - **iPhone:** en Safari → Compartir → **Añadir a pantalla de inicio**.
    - **Android:** en Chrome → menú ⋮ → **Instalar app**.
-2. Crea tu contraseña (mínimo 10 caracteres).
+2. Crea tu contraseña (mínimo 10 caracteres) o elige **Usar sin contraseña**. Puedes cambiarlo cuando quieras en Ajustes.
 3. En **Ajustes**, indica tus horas de contrato, lo que cobras y los pluses de tu convenio.
 
 Se instala como una app: icono propio, pantalla completa, funcionamiento sin conexión y datos aislados de Safari o Chrome. Si borras el icono, se borran sus datos, así que haz antes una copia de seguridad.
