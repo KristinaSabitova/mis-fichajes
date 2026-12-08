@@ -32,7 +32,7 @@ An installable web app (PWA) for clocking your working hours from your phone: a 
 | **Pay** | Hourly or fixed monthly salary. Calculates overtime, night premium (22:00–06:00, configurable), holiday and Sunday premium, estimated gross and net pay, and tips. |
 | **Pay rises** | You can have different rates by date: each shift is paid at the rate in force that day. |
 | **Calendar** | Hours per day, plus days marked as vacation, day off, sick leave, personal leave or public holiday. Tracks your yearly vacation balance. |
-| **Payslip check** | Compares the estimate with the net amount on your real payslip to spot differences. |
+| **Payslip and notes** | Compares the estimate with the net amount on your real payslip to spot differences, and lets you keep monthly notes (e.g. surplus hours paid at month end), which also appear in the PDF. |
 | **Reports** | Time sheet as PDF, and CSV for Excel, for any period. |
 | **Offline** | Works without internet once installed. |
 

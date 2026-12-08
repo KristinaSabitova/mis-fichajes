@@ -32,7 +32,7 @@ Una app web instalable (PWA) para fichar tus horas desde el móvil, una alternat
 | **Sueldo** | Puedes cobrar por horas o con sueldo fijo. Calcula horas extra, plus de nocturnidad (22:00–06:00, configurable), plus de festivos y domingos, bruto y neto estimados, y propinas. |
 | **Subidas de sueldo** | Puedes tener tarifas distintas según la fecha: cada turno se calcula con la que estaba vigente ese día. |
 | **Calendario** | Horas de cada día y días de vacaciones, libre, baja, asuntos propios o festivo. Lleva la cuenta de las vacaciones del año. |
-| **Nómina** | Compara la estimación con el neto real de tu nómina para detectar diferencias. |
+| **Nómina y notas** | Compara la estimación con el neto real de tu nómina para detectar diferencias, y apunta notas de cada mes (por ejemplo, horas sobrantes pagadas a final de mes), que también salen en el PDF. |
 | **Informes** | Registro de jornada en PDF y CSV para Excel, de cualquier periodo. |
 | **Sin conexión** | Funciona sin internet una vez instalada. |
 
