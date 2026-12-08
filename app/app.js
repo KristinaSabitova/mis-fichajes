@@ -19,7 +19,7 @@ const CUT=dk(Date.now()-100*864e5);
 const KL={in:'Entrada',pb:'Inicio de pausa',pe:'Fin de pausa',out:'Salida'};
 const DT={festivo:'Festivo',vacaciones:'Vacaciones',libre:'Libre',baja:'Baja',propios:'Asuntos propios'};
 const ABS=['vacaciones','baja','propios'];
-const S={db:null,dl:null,punch:[],days:{},plans:{},cfg:{},tab:'fichar',ready:false,extra:null,r:{from:monday(Date.now()),to:dk(Date.now())},per:'month',pm:dk(Date.now()).slice(0,7),cm:dk(Date.now()).slice(0,7)};
+const S={db:null,dl:null,punch:[],days:{},plans:{},notes:{},cfg:{},tab:'fichar',ready:false,extra:null,r:{from:monday(Date.now()),to:dk(Date.now())},per:'month',pm:dk(Date.now()).slice(0,7),cm:dk(Date.now()).slice(0,7)};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const dec=v=>v?esc(String(v).replace('.',',')):'';
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:n};
@@ -39,6 +39,7 @@ function sanP(p){
   if(p.edited)o.edited=nb(p.edited,0,TMAX);if(p.orig)o.orig=sanEv(p.orig);
   return o;
 }
+function sanNote(x){return isObj(x)&&typeof x.text==='string'?{text:x.text.slice(0,1000)}:null}
 function sanPlan(x){if(!isObj(x)||!TIME.test(x.start))return null;return {start:x.start,end:TIME.test(x.end)?x.end:'',remind:[0,5,10,15,30].includes(x.remind)?x.remind:5}}
 function sanDay(d){if(!isObj(d)||!(d.type===''||Object.hasOwn(DT,d.type)))return null;return {type:d.type,note:str(d.note,100)}}
 function sanRate(r){if(!isObj(r)||!(DATE.test(r.from)))return null;return {from:r.from,mode:r.mode==='fijo'?'fijo':'hora',rate:nb(r.rate,0,1e4),salary:nb(r.salary,0,1e6),ot:nb(r.ot,0,1e4),night:nb(r.night,0,1e4),hol:nb(r.hol,0,1e4)}}
@@ -300,11 +301,13 @@ function vResumen(){
   <p class="muted" style="margin:0">${cap(lab)} · ${fdate(f)} – ${fdate(t)}</p>
   <div class="duo" style="margin-top:6px"><div>
    <div class="big num">${hh(P.H)}</div>
-   <div class="kpis"><div><span class="muted">Turnos</span><b class="num">${P.list.length}</b></div><div><span class="muted">Horas extra</span><b class="num">${goalH()?hh(P.ot):'—'}</b></div><div><span class="muted">Nocturnas</span><b class="num">${hh(P.N)}</b></div><div><span class="muted">Festivas</span><b class="num">${hh(P.F)}</b></div><div><span class="muted">Media por turno</span><b class="num">${dur(P.list.length?P.H*36e5/P.list.length:0)}</b></div><div><span class="muted">Turno más largo</span><b class="num">${dur(longest)}</b></div></div>
+   <div class="kpis"><div><span class="muted">Turnos</span><b class="num">${P.list.length}</b></div><div><span class="muted">Horas sobre contrato</span><b class="num">${goalH()?hh(P.ot):'—'}</b></div><div><span class="muted">Nocturnas (${esc(S.cfg.nf||'22:00')}–${esc(S.cfg.nt||'06:00')})</span><b class="num">${hh(P.N)}</b></div><div><span class="muted">En festivo</span><b class="num">${hh(P.F)}</b></div><div><span class="muted">Media por turno</span><b class="num">${dur(P.list.length?P.H*36e5/P.list.length:0)}</b></div><div><span class="muted">Turno más largo</span><b class="num">${dur(longest)}</b></div></div>
+   <p class="muted" style="font-size:15px">Son <b>horas</b>, no dinero: la app las cuenta sola según cuándo trabajas, aunque no marques nada. Solo suman dinero si les pones un precio en <b>Ajustes → Lo que cobras</b>.</p>
    ${goalH()?`<p class="muted">Contrato en el periodo: ${hh(P.exp)}${P.abs?' (descontado'+(P.abs>1?'s ':' ')+P.abs+' día'+(P.abs>1?'s':'')+' de vacaciones, baja o asuntos propios)':''}.</p>`:''}
   </div>
-  <div class="card"><h3>Dinero (estimación)</h3>
-   ${P.hasRate?`<table class="money">${line(P.mode==='fijo'?'Sueldo fijo (parte del periodo)':'Horas normales',eur(P.base))}${line('Horas extra',eur(P.otPay),P.otPay>0)}${line('Plus nocturnidad',eur(P.night),P.night>0)}${line('Plus festivos',eur(P.hol),P.hol>0)}${line('Plus y bonus',eur(P.plus),P.plus>0)}<tr class="tot"><td>Bruto</td><td class="r num">${eur(P.gross)}</td></tr>${num(S.cfg.disc)?line('Neto aprox. (−'+num(S.cfg.disc)+' %)',eur(P.net)):''}${line('Propinas',eur(P.tips),P.tips>0)}${line('Total en mano aprox.',eur((num(S.cfg.disc)?P.net:P.gross)+P.tips),P.tips>0)}</table>`:`<p class="muted" style="margin:0">Pon tu precio por hora o tu sueldo en <b>Ajustes</b> para ver cuánto te corresponde.${P.tips?' Propinas: '+eur(P.tips):''}</p>`}
+  <div class="card"><h3>Lo que te correspondería</h3><p class="muted" style="margin:0 0 8px;font-size:15px">Cálculo orientativo con tus horas y lo que pusiste en Ajustes. No es tu nómina: sirve para comprobarla.</p>
+   ${P.hasRate?`<table class="money">${line(P.mode==='fijo'?'Sueldo fijo (parte del periodo)':'Horas normales',eur(P.base))}${line('Horas sobrantes ('+hh(P.ot)+')',P.otPay>0?eur(P.otPay):'<span class="muted" style="font-family:Barlow;font-size:14px">sin precio en Ajustes</span>',P.ot>0.01)}${line('Plus nocturnidad',eur(P.night),P.night>0)}${line('Plus festivos',eur(P.hol),P.hol>0)}${line('Plus y bonus',eur(P.plus),P.plus>0)}<tr class="tot"><td>Bruto</td><td class="r num">${eur(P.gross)}</td></tr>${num(S.cfg.disc)?line('Neto aprox. (−'+num(S.cfg.disc)+' %)',eur(P.net)):''}${line('Propinas',eur(P.tips),P.tips>0)}${line('Total en mano aprox.',eur((num(S.cfg.disc)?P.net:P.gross)+P.tips),P.tips>0)}</table>`:`<p class="muted" style="margin:0">Pon tu precio por hora o tu sueldo en <b>Ajustes</b> para ver cuánto te corresponde.${P.tips?' Propinas: '+eur(P.tips):''}</p>`}
+   ${!wk?`<label for="mnote">Notas del mes</label><textarea id="mnote" maxlength="1000" rows="3" placeholder="Ej.: horas sobrantes pagadas a final de mes, adelantos, acuerdos con el encargado…">${esc(S.notes[ym]||'')}</textarea><p class="muted" style="font-size:13px;margin:2px 0 0">Se guarda sola al salir del cuadro y sale en el informe PDF.</p>`:''}
    ${!wk&&P.hasRate?`<label for="slip">Neto que pone tu nómina de este mes (€)</label><input id="slip" inputmode="decimal" value="${slip!=null?dec(slip):''}" placeholder="Para comparar">${slip!=null?`<p style="margin:8px 0 0" class="${Math.abs(slip-(num(S.cfg.disc)?P.net:P.gross))>5?'warn':'muted'}">Diferencia con la estimación: <b class="num">${eur(slip-(num(S.cfg.disc)?P.net:P.gross))}</b></p>`:''}`:''}
   </div></div>
   <div class="bars">${groups.map(x=>`<div class="bar"><div class="hd"><span>${x.l}</span><span class="num">${dur(x.w)}</span></div><div class="track"><div class="fill ${x.g&&x.w>x.g?'over':''}" style="width:${(x.w/max*100).toFixed(1)}%"></div>${x.g?`<div class="goal" style="left:calc(${(x.g/max*100).toFixed(1)}% - 2px)"></div>`:''}</div></div>`).join('')}</div>
@@ -329,13 +332,15 @@ async function pdf(){
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(doc.splitTextToSize(lab.charAt(0).toUpperCase()+lab.slice(1)+'  ('+f+' a '+t+')',W-2*M),M,20);
   doc.setTextColor(30);
   const sum=[['Horas trabajadas',hh(P.H)],['Turnos',String(P.list.length)]];
-  if(goalH())sum.push(['Horas de contrato en el periodo',hh(P.exp)],['Horas extra',hh(P.ot)]);
+  if(goalH())sum.push(['Horas de contrato en el periodo',hh(P.exp)],['Horas sobre contrato',hh(P.ot)]);
   sum.push(['Horas nocturnas',hh(P.N)],['Horas festivas',hh(P.F)]);
-  if(P.hasRate){sum.push([P.mode==='fijo'?'Sueldo fijo (parte del periodo)':'Horas normales',eur(P.base)]);if(P.otPay)sum.push(['Horas extra (€)',eur(P.otPay)]);if(P.night)sum.push(['Plus nocturnidad',eur(P.night)]);if(P.hol)sum.push(['Plus festivos',eur(P.hol)]);if(P.plus)sum.push(['Plus y bonus',eur(P.plus)]);sum.push(['Bruto estimado',eur(P.gross)]);if(num(S.cfg.disc))sum.push(['Neto estimado',eur(P.net)])}
+  if(P.hasRate){sum.push([P.mode==='fijo'?'Sueldo fijo (parte del periodo)':'Horas normales',eur(P.base)]);if(P.otPay)sum.push(['Horas sobrantes (€)',eur(P.otPay)]);if(P.night)sum.push(['Plus nocturnidad',eur(P.night)]);if(P.hol)sum.push(['Plus festivos',eur(P.hol)]);if(P.plus)sum.push(['Plus y bonus',eur(P.plus)]);sum.push(['Bruto estimado',eur(P.gross)]);if(num(S.cfg.disc))sum.push(['Neto estimado',eur(P.net)])}
   if(P.tips)sum.push(['Propinas',eur(P.tips)]);
   doc.autoTable({startY:32,margin:{left:M,right:M},head:[['Resumen','']],body:sum,theme:'grid',styles:{fontSize:10,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:[122,31,43]},columnStyles:{0:{cellWidth:(W-2*M)*0.6},1:{halign:'right'}}});
   const body=P.list.map(p=>{const c=calc(p);return [fdate(p.date),c.st?hm(c.st):'',c.state==='out'&&c.en?hm(c.en):'abierto',dur(c.pa),dur(c.w),p.tips?eur(p.tips):'',(p.note||'')+(p.edited?(p.note?' ':'')+'(corregido)':'')]});
   doc.autoTable({startY:doc.lastAutoTable.finalY+8,margin:{left:M,right:M},head:[['Fecha','Entrada','Salida','Pausas','Trabajado','Propinas','Nota']],body:body.length?body:[['Sin turnos','','','','','','']],theme:'striped',styles:{fontSize:9,cellPadding:1.8,overflow:'linebreak'},headStyles:{fillColor:[122,31,43]},columnStyles:{0:{cellWidth:24},1:{cellWidth:16},2:{cellWidth:16},3:{cellWidth:18},4:{cellWidth:20},5:{cellWidth:20},6:{cellWidth:'auto'}}});
+  const nt=S.per==='month'&&S.notes[f.slice(0,7)];
+  if(nt)doc.autoTable({startY:doc.lastAutoTable.finalY+8,margin:{left:M,right:M},head:[['Notas del mes']],body:[[nt]],theme:'grid',styles:{fontSize:9,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[122,31,43]}});
   const offs=[];for(let d=f;d<=t;d=addD(d,1))if(S.days[d])offs.push([fdate(d),DT[S.days[d].type]||'',S.days[d].note||'']);
   if(offs.length)doc.autoTable({startY:doc.lastAutoTable.finalY+8,margin:{left:M,right:M},head:[['Día','Tipo','Nota']],body:offs,theme:'striped',styles:{fontSize:9,cellPadding:1.8,overflow:'linebreak'},headStyles:{fillColor:[122,31,43]}});
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(110);doc.text(doc.splitTextToSize('Importes estimados; el convenio, el IRPF y la Seguridad Social reales pueden variar. Página '+i+' de '+n,W-2*M),M,doc.internal.pageSize.getHeight()-8)}
@@ -364,7 +369,7 @@ function vAjustes(){
   <div class="card"><h3>Lo que cobras</h3><p class="muted" style="margin:0">Tarifa vigente desde ${r.from==='2000-01-01'?'siempre':fdate(r.from)}.</p>
    <label for="rm">Cómo cobras</label><select id="rm"><option value="hora" ${r.mode==='hora'?'selected':''}>Por horas</option><option value="fijo" ${r.mode==='fijo'?'selected':''}>Sueldo fijo al mes</option></select>
    <div class="two"><div><label for="rr">Precio por hora (€)</label><input id="rr" inputmode="decimal" value="${dec(r.rate)}" placeholder="9,50"></div><div><label for="rs">Sueldo bruto al mes (€)</label><input id="rs" inputmode="decimal" value="${dec(r.salary)}" placeholder="1.381"></div></div>
-   <label for="ro">Hora extra (€ por hora)</label><input id="ro" inputmode="decimal" value="${dec(r.ot)}" placeholder="Si te pagan las extras">
+   <p class="muted" style="font-size:14px;margin:12px 0 0">Rellena solo lo que te paguen. Lo que dejes vacío no suma nada. Por ejemplo, si te pagan las horas sobrantes a final de mes, pon aquí el precio de cada una.</p><label for="ro">Hora extra o sobrante (€ por hora)</label><input id="ro" inputmode="decimal" value="${dec(r.ot)}" placeholder="Si te pagan las extras">
    <div class="two"><div><label for="rn">Plus nocturno (€ extra/hora)</label><input id="rn" inputmode="decimal" value="${dec(r.night)}" placeholder="0"></div><div><label for="rh">Plus festivo (€ extra/hora)</label><input id="rh" inputmode="decimal" value="${dec(r.hol)}" placeholder="0"></div></div>
    <label for="rf2">Aplicar desde (para subidas de sueldo)</label><input type="date" id="rf2" value="${r.from==='2000-01-01'?'':esc(r.from)}">
    <p class="muted" style="font-size:14px">Deja la fecha vacía para cambiar la tarifa actual. Pon una fecha para crear una tarifa nueva a partir de ese día: los turnos anteriores conservan la tarifa de entonces.</p>
@@ -382,7 +387,7 @@ async function saveRate(){
 }
 async function backup(){
   try{
-    const data={app:'mis-fichajes',v:2,at:new Date().toISOString(),config:S.cfg,punch:(await S.db.collection('punch').get()).docs.map(d=>({id:d.id,...d.data()})),day:(await S.db.collection('day').get()).docs.map(d=>({id:d.id,...d.data()})),plan:(await S.db.collection('plan').get()).docs.map(d=>({id:d.id,...d.data()}))};
+    const data={app:'mis-fichajes',v:2,at:new Date().toISOString(),config:S.cfg,punch:(await S.db.collection('punch').get()).docs.map(d=>({id:d.id,...d.data()})),day:(await S.db.collection('day').get()).docs.map(d=>({id:d.id,...d.data()})),plan:(await S.db.collection('plan').get()).docs.map(d=>({id:d.id,...d.data()})),note:(await S.db.collection('note').get()).docs.map(d=>({id:d.id,...d.data()}))};
     if(V.isDevice()){S.bdata=data;return open(`<h3>Contraseña para la copia</h3><p class="muted">La app no tiene contraseña, pero la copia sí debe tenerla: sale del móvil y cualquiera podría abrirla. Te la pedirá al restaurarla.</p><form id="bpf"><input type="text" autocomplete="username" value="mis-fichajes" hidden><label for="bp1">Contraseña de la copia (mínimo 10 caracteres)</label><input type="password" id="bp1" autocomplete="new-password" required><label for="bp2">Repítela</label><input type="password" id="bp2" autocomplete="new-password" required><p class="warn" id="bpe" style="min-height:22px;margin:8px 0 0"></p><div class="acts"><button class="pri" type="submit">Cifrar y descargar</button><button type="button" data-do="cancel">Cancelar</button></div></form>`)}
     const env=await V.sealWithVault(data);
     await dlText('Copia cifrada fichajes '+dk(Date.now())+'.json',JSON.stringify({app:'mis-fichajes',enc:1,...env}));
@@ -427,6 +432,7 @@ async function doRestore(b){
   const d=S.rdata;b.disabled=true;b.textContent='Restaurando…';const ok=x=>x&&typeof x==='object'&&/^[\w.:@+~-]+$/.test(String(x.id||''));
   try{for(const p of d.punch){const s=sanP(p);if(s&&ok(p))await S.db.doc('punch/'+s.date+'_'+ME).set(s)}
     for(const p of (Array.isArray(d.day)?d.day:[])){const s=sanDay(p);if(s&&ok(p)&&DATE.test(p.id))await S.db.doc('day/'+p.id).set(s)}
+    for(const p of (Array.isArray(d.note)?d.note:[])){const x=sanNote(p);if(x&&ok(p)&&/^\d{4}-\d{2}$/.test(p.id))await S.db.doc('note/'+p.id).set(x)}
     for(const p of (Array.isArray(d.plan)?d.plan:[])){const x=sanPlan(p);if(x&&ok(p)&&DATE.test(p.id))await S.db.doc('plan/'+p.id).set(x)}
     if(d.config&&typeof d.config==='object')await S.db.doc('config/main').set(sanCfg(d.config));
     S.rdata=null;toast('Copia restaurada');close();loadExtra();
@@ -501,6 +507,7 @@ $('#main').addEventListener('change',async e=>{
   if(id==='rf'||id==='rt'){S.r={from:$('#rf').value||S.r.from,to:$('#rt').value||S.r.to};if(id==='rf')loadExtra();render()}
   if(id==='per'){S.per=e.target.value;render()}
   if(id==='pm'&&e.target.value){S.pm=e.target.value;if(S.pm+'-01'<CUT){S.r.from=S.pm+'-01';loadExtra()}render()}
+  if(id==='mnote'){const [f]=period();const ym=f.slice(0,7);const v=e.target.value.trim().slice(0,1000);try{v?await S.db.doc('note/'+ym).set({text:v}):await S.db.doc('note/'+ym).delete();toast('Nota guardada')}catch(er){fail(er)}}
   if(id==='slip'){const v=e.target.value.trim();const slips={...(S.cfg.slips||{})};const [f]=period();if(v)slips[f.slice(0,7)]=num(v);else delete slips[f.slice(0,7)];if(await saveCfg({slips}))toast('Nómina guardada')}
   if(id==='rst'&&e.target.files[0]){restore(e.target.files[0]);e.target.value=''}
   if(id==='lk'){if(await saveCfg({lock:+e.target.value}))toast('Bloqueo guardado')}
@@ -560,7 +567,7 @@ const V=(()=>{
   async function create(pw){
     if(pw===null){key=await newDeviceKey();await idbPut(key);salt=null}else{salt=rnd(16);iter=ITER;key=await derive(pw,salt,iter)}
     mem=Object.create(null);
-    try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(isObj(old))for(const [k,v] of Object.entries(old))if(/^(punch|day|config|meta|plan)\/[\w.:@+~-]+$/.test(k))mem[k]=v}catch(e){}
+    try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(isObj(old))for(const [k,v] of Object.entries(old))if(/^(punch|day|config|meta|plan|note)\/[\w.:@+~-]+$/.test(k))mem[k]=v}catch(e){}
     await persist();try{localStorage.removeItem(OLD);localStorage.removeItem('misfichajes.lastBackup')}catch(e){}
   }
   async function check(pw){try{const e=parseEnv(JSON.parse(localStorage.getItem(KEY)));if(e.device)return false;await unseal(await derive(pw,e.salt,e.iter),e);return true}catch(x){return false}}
@@ -658,6 +665,7 @@ function start(){
   S.db.collection('day').onSnapshot(q=>{const o={};for(const d of q.docs){const s=sanDay(d.data());if(s&&DATE.test(d.id))o[d.id]=s}S.days=o;if(!sheetOpen())render()});
   S.db.doc('config/main').onSnapshot(d=>{S.cfg=d.exists?sanCfg(d.data()):{};if(!sheetOpen())render()});
   S.db.collection('plan').onSnapshot(q=>{const o={};for(const d of q.docs){const x=sanPlan(d.data());if(x&&DATE.test(d.id))o[d.id]=x}S.plans=o;if(!sheetOpen())render()});
+  S.db.collection('note').onSnapshot(q=>{const o={};for(const d of q.docs){const x=sanNote(d.data());if(x&&/^\d{4}-\d{2}$/.test(d.id))o[d.id]=x.text}S.notes=o;if(!sheetOpen()&&document.activeElement?.id!=='mnote')render()});
   migrateFuture();
   S.db.doc('meta/backup').get().then(d=>{const a=d.data()?.at;if(typeof a==='string'&&DATE.test(a))S.lastBk=a});
   /* autobloqueo: inactividad o segundo plano */
