@@ -145,6 +145,11 @@ tfoot td{font-weight:700}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .sheet .acts button{min-height:52px;font-size:18px}
 body.locked nav{visibility:hidden}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;color:var(--ink);font-size:16px;font-weight:600}
+.tg{all:unset;box-sizing:border-box;cursor:pointer;width:54px;height:32px;border-radius:99px;background:var(--soft);position:relative;flex:none;border:1px solid var(--line)}
+.tg i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.tg.on{background:var(--ok);border-color:var(--ok)}.tg.on i{left:25px}
+.tg:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 .delb{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
 .note{background:color-mix(in srgb,var(--pa) 14%,var(--card));border:1px solid color-mix(in srgb,var(--pa) 45%,transparent);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 14px}
 .plan{border:1px dashed var(--line);border-radius:12px;padding:12px 14px}

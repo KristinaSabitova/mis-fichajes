@@ -357,7 +357,8 @@ function vAjustes(){
    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="sun" style="width:22px;min-height:22px" ${S.cfg.sun?'checked':''}> Contar los domingos como festivos</label>
    <label for="dc">Descuentos de la nómina (Seguridad Social + IRPF, %)</label><input id="dc" inputmode="decimal" value="${dec(S.cfg.disc)}" placeholder="Ej.: 12">
    <div class="acts"><button class="pri" data-cfg="job">Guardar</button></div></div>
-  <div class="card"><h3>Seguridad</h3><p class="muted" style="margin:0 0 10px">Tus datos están cifrados (AES-256) con tu contraseña. La app se bloquea sola tras ${S.cfg.lock||5} min sin usarla o en segundo plano.</p><label for="lk">Bloqueo automático</label><select id="lk">${[1,2,5,10,15].map(m=>`<option value="${m}" ${(S.cfg.lock||5)===m?'selected':''}>${m} min</option>`).join('')}</select><div class="row-btns" style="margin-top:12px"><button data-sec="lock">Bloquear ahora</button><button data-sec="pw">Cambiar contraseña</button></div></div>
+  ${V.isDevice()?`<div class="card"><h3>Seguridad</h3><label class="sw"><span>Pedir contraseña al abrir</span><button class="tg" data-sec="on" role="switch" aria-checked="false" aria-label="Pedir contraseña al abrir"><i></i></button></label><p class="muted" style="margin:8px 0 0">Desactivada: la app se abre directamente. Tus datos siguen cifrados (AES-256) con una clave que solo existe en este navegador, pero <b>cualquiera que use tu móvil desbloqueado podría verlos</b>.</p></div>`
+  :`<div class="card"><h3>Seguridad</h3><label class="sw"><span>Pedir contraseña al abrir</span><button class="tg on" data-sec="off" role="switch" aria-checked="true" aria-label="Pedir contraseña al abrir"><i></i></button></label><p class="muted" style="margin:8px 0 10px">Tus datos están cifrados (AES-256) con tu contraseña. La app se bloquea sola tras ${S.cfg.lock||5} min sin usarla o en segundo plano.</p><label for="lk">Bloqueo automático</label><select id="lk">${[1,2,5,10,15].map(m=>`<option value="${m}" ${(S.cfg.lock||5)===m?'selected':''}>${m} min</option>`).join('')}</select><div class="row-btns" style="margin-top:12px"><button data-sec="lock">Bloquear ahora</button><button data-sec="pw">Cambiar contraseña</button></div></div>`}
   <div class="card"><h3>Copia de seguridad</h3><p class="muted" style="margin:0 0 10px">Descarga una copia cifrada con tu contraseña y guárdala donde quieras. Para restaurarla te pedirá la contraseña que tenías al hacerla.${S.lastBk?' Última copia: '+fdate(S.lastBk)+'.':' Aún no has hecho ninguna.'}</p><div class="row-btns"><button data-bk="1">Descargar copia</button><label class="muted" style="margin:0"><span class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;font-weight:600">Restaurar copia</span><input type="file" id="rst" accept=".json,application/json" hidden></label></div></div>
   </div><div style="display:grid;gap:16px">
   <div class="card"><h3>Lo que cobras</h3><p class="muted" style="margin:0">Tarifa vigente desde ${r.from==='2000-01-01'?'siempre':fdate(r.from)}.</p>
@@ -382,10 +383,30 @@ async function saveRate(){
 async function backup(){
   try{
     const data={app:'mis-fichajes',v:2,at:new Date().toISOString(),config:S.cfg,punch:(await S.db.collection('punch').get()).docs.map(d=>({id:d.id,...d.data()})),day:(await S.db.collection('day').get()).docs.map(d=>({id:d.id,...d.data()})),plan:(await S.db.collection('plan').get()).docs.map(d=>({id:d.id,...d.data()}))};
+    if(V.isDevice()){S.bdata=data;return open(`<h3>Contraseña para la copia</h3><p class="muted">La app no tiene contraseña, pero la copia sí debe tenerla: sale del móvil y cualquiera podría abrirla. Te la pedirá al restaurarla.</p><form id="bpf"><input type="text" autocomplete="username" value="mis-fichajes" hidden><label for="bp1">Contraseña de la copia (mínimo 10 caracteres)</label><input type="password" id="bp1" autocomplete="new-password" required><label for="bp2">Repítela</label><input type="password" id="bp2" autocomplete="new-password" required><p class="warn" id="bpe" style="min-height:22px;margin:8px 0 0"></p><div class="acts"><button class="pri" type="submit">Cifrar y descargar</button><button type="button" data-do="cancel">Cancelar</button></div></form>`)}
     const env=await V.sealWithVault(data);
     await dlText('Copia cifrada fichajes '+dk(Date.now())+'.json',JSON.stringify({app:'mis-fichajes',enc:1,...env}));
     await S.db.doc('meta/backup').set({at:dk(Date.now())});S.lastBk=dk(Date.now());render();
   }catch(e){toast('No se pudo preparar la copia')}
+}
+async function backupDevice(){
+  const a=$('#bp1').value,b=$('#bp2').value,err=m=>{$('#bpe').textContent=m};
+  if(!V.strong(a))return err('Mínimo 10 caracteres');if(a!==b)return err('Las contraseñas no coinciden');
+  const btn=document.querySelector('#bpf button[type=submit]');btn.disabled=true;btn.textContent='Cifrando…';
+  try{const env=await V.sealWithPassword(S.bdata,a);S.bdata=null;close();
+    await dlText('Copia cifrada fichajes '+dk(Date.now())+'.json',JSON.stringify({app:'mis-fichajes',enc:1,...env}));
+    await S.db.doc('meta/backup').set({at:dk(Date.now())});S.lastBk=dk(Date.now());render()}catch(e){btn.disabled=false;btn.textContent='Cifrar y descargar';err('No se pudo preparar la copia')}
+}
+async function setPwFromDevice(){
+  const a=$('#ap1').value,b=$('#ap2').value,err=m=>{$('#ape').textContent=m};
+  if(!V.strong(a))return err('Mínimo 10 caracteres. Mejor una frase de 3 o 4 palabras.');if(a!==b)return err('Las contraseñas no coinciden');
+  const btn=document.querySelector('#apf button[type=submit]');btn.disabled=true;btn.textContent='Cifrando…';
+  try{await V.rekey(a);close();toast('Contraseña activada')}catch(e){btn.disabled=false;btn.textContent='Activar contraseña';err('No se pudo activar')}
+}
+async function removePw(){
+  const cur=$('#rp0').value,err=m=>{$('#rpe0').textContent=m};const btn=document.querySelector('#rpf0 button[type=submit]');btn.disabled=true;btn.textContent='Comprobando…';
+  try{if(!await V.check(cur)){btn.disabled=false;btn.textContent='Quitar contraseña';return err('La contraseña no es correcta')}
+    await V.toDevice();close();toast('Contraseña desactivada')}catch(e){btn.disabled=false;btn.textContent='Quitar contraseña';err('No se pudo desactivar')}
 }
 async function restore(file){
   if(file.size>5e6)return toast('El archivo es demasiado grande');let data;try{data=JSON.parse(await file.text())}catch(e){return toast('Ese archivo no es una copia válida')}
@@ -438,7 +459,7 @@ async function sheetAct(d,b){
   if(d==='restore')return doRestore(b);
   if(d==='del')return askDel(S.edit.id);
 }
-$('#sheet').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='rpf')openEncBackup();if(e.target.id==='npf')changePw()});
+$('#sheet').addEventListener('submit',e=>{e.preventDefault();const i=e.target.id;if(i==='rpf')openEncBackup();if(i==='npf')changePw();if(i==='bpf')backupDevice();if(i==='apf')setPwFromDevice();if(i==='rpf0')removePw()});
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.do)return sheetAct(b.dataset.do,b);if(b.dataset.ed)return openEdit(b.dataset.ed);if(b.dataset.delp)return askDel(b.dataset.delp);if(b.dataset.new!==undefined)return openEdit(null,b.dataset.new);if(b.dataset.plan!==undefined)return planBtn(b.dataset.plan)});
 function planBtn(v){if(v.startsWith('@')){openPlan(null);$('#pd').value=v.slice(1);return}openPlan(v||null)}
 
@@ -469,6 +490,8 @@ $('#main').addEventListener('click',async e=>{
   if(d.pdf){t.disabled=true;await pdf();t.disabled=false;return}
   if(d.bk)return backup();
   if(d.sec==='lock')return V.lock();
+  if(d.sec==='on')return open(`<h3>Activar contraseña</h3><p class="muted">La app te la pedirá al abrirla y se bloqueará sola. <b>No se puede recuperar</b>: si la olvidas, los datos se pierden.</p><form id="apf"><input type="text" autocomplete="username" value="mis-fichajes" hidden><label for="ap1">Contraseña (mínimo 10 caracteres)</label><input type="password" id="ap1" autocomplete="new-password" required><label for="ap2">Repítela</label><input type="password" id="ap2" autocomplete="new-password" required><p class="warn" id="ape" style="min-height:22px;margin:8px 0 0"></p><div class="acts"><button class="pri" type="submit">Activar contraseña</button><button type="button" data-do="cancel">Cancelar</button></div></form>`);
+  if(d.sec==='off')return open(`<h3>Quitar la contraseña</h3><p class="muted">La app se abrirá sin pedir nada. Los datos seguirán cifrados con una clave guardada en este navegador, pero <b>cualquiera que tenga tu móvil desbloqueado podrá verlos</b>.</p><form id="rpf0"><input type="text" autocomplete="username" value="mis-fichajes" hidden><label for="rp0">Escribe tu contraseña actual para confirmarlo</label><input type="password" id="rp0" autocomplete="current-password" required><p class="warn" id="rpe0" style="min-height:22px;margin:8px 0 0"></p><div class="acts"><button class="a-out" type="submit">Quitar contraseña</button><button type="button" data-do="cancel">Cancelar</button></div></form>`);
   if(d.sec==='pw')return open(`<h3>Cambiar contraseña</h3><form id="npf"><input type="text" autocomplete="username" value="mis-fichajes" hidden><label for="np0">Contraseña actual</label><input type="password" id="np0" autocomplete="current-password" required><label for="np1">Nueva contraseña</label><input type="password" id="np1" autocomplete="new-password" required minlength="10"><label for="np2">Repite la nueva</label><input type="password" id="np2" autocomplete="new-password" required><p class="muted" style="font-size:14px">Las copias que ya tengas seguirán abriéndose con la contraseña antigua.</p><p class="warn" id="npe" style="min-height:22px;margin:0"></p><div class="acts"><button class="pri" type="submit">Cambiar contraseña</button><button type="button" data-do="cancel">Cancelar</button></div></form>`);
   if(d.cfg==='rate')return saveRate();
   if(d.cfg==='job'){const ok=await saveCfg({name:$('#bn').value.trim(),h:num($('#hh').value),vac:num($('#vc').value)||30,nf:$('#nf').value||'22:00',nt:$('#nt').value||'06:00',sun:$('#sun').checked,disc:num($('#dc').value)});if(ok)toast('Ajustes guardados')}
@@ -497,13 +520,25 @@ const V=(()=>{
     const base=await crypto.subtle.importKey('raw',te.encode(String(pw).normalize('NFC')),'PBKDF2',false,['deriveKey']);
     return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   }
-  async function seal(key,obj,salt,iter){const iv=rnd(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:AAD},key,te.encode(JSON.stringify(obj)));return {v:1,kdf:'PBKDF2-SHA256',iter,salt:b64(salt),iv:b64(iv),ct:b64(ct)}}
+  async function seal(key,obj,salt,iter){const iv=rnd(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:AAD},key,te.encode(JSON.stringify(obj)));
+    return salt?{v:1,kdf:'PBKDF2-SHA256',iter,salt:b64(salt),iv:b64(iv),ct:b64(ct)}:{v:1,kdf:'DEVICE',iv:b64(iv),ct:b64(ct)}}
   function parseEnv(env){
+    if(isObj(env)&&env.v===1&&env.kdf==='DEVICE'){const iv=ub(env.iv),ct=ub(env.ct);if(iv.length!==12||ct.length<17)throw new Error('env');return {device:true,iv,ct}}
     if(!isObj(env)||env.v!==1||env.kdf!=='PBKDF2-SHA256'||!Number.isInteger(env.iter)||env.iter<100000||env.iter>5e6)throw new Error('env');
     const salt=ub(env.salt),iv=ub(env.iv),ct=ub(env.ct);if(salt.length<16||iv.length!==12||ct.length<17)throw new Error('env');return {salt,iv,ct,iter:env.iter};
   }
   async function unseal(key,e){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:e.iv,additionalData:AAD},key,e.ct)))}
   let key=null,salt=null,iter=ITER,mem=null,chain=Promise.resolve();
+  /* Modo sin contraseña: clave AES-256 aleatoria, NO exportable, guardada en IndexedDB de este navegador */
+  const IDB='misfichajes-keys';
+  const idb=(mode,fn)=>new Promise((ok,ko)=>{const r=indexedDB.open(IDB,1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onerror=()=>ko(r.error);
+    r.onsuccess=()=>{const tx=r.result.transaction('k',mode);const st=tx.objectStore('k');const q=fn(st);tx.oncomplete=()=>{r.result.close();ok(q&&q.result)};tx.onerror=()=>{r.result.close();ko(tx.error)}}});
+  const idbGet=()=>idb('readonly',st=>st.get('device'));
+  const idbPut=k=>idb('readwrite',st=>st.put(k,'device'));
+  const idbDel=()=>idb('readwrite',st=>st.delete('device')).catch(()=>{});
+  const newDeviceKey=()=>crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const envKdf=()=>{try{return JSON.parse(localStorage.getItem(KEY)).kdf}catch(e){return null}};
+  const isDevice=()=>key!==null&&salt===null;
   const has=()=>{try{return !!localStorage.getItem(KEY)}catch(e){return false}};
   const usable=()=>{try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t');return !!(crypto&&crypto.subtle)}catch(e){return false}};
   function persist(){
@@ -516,17 +551,28 @@ const V=(()=>{
     const data=await unseal(k,e);if(!isObj(data))throw new Error('data');
     key=k;salt=e.salt;iter=e.iter;mem=Object.assign(Object.create(null),data);
   }
+  async function unlockDevice(){
+    const e=parseEnv(JSON.parse(localStorage.getItem(KEY)));if(!e.device)throw new Error('mode');
+    const k=await idbGet();if(!k)throw new Error('nokey');
+    const data=await unseal(k,e);if(!isObj(data))throw new Error('data');
+    key=k;salt=null;mem=Object.assign(Object.create(null),data);
+  }
   async function create(pw){
-    salt=rnd(16);iter=ITER;key=await derive(pw,salt,iter);mem=Object.create(null);
+    if(pw===null){key=await newDeviceKey();await idbPut(key);salt=null}else{salt=rnd(16);iter=ITER;key=await derive(pw,salt,iter)}
+    mem=Object.create(null);
     try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(isObj(old))for(const [k,v] of Object.entries(old))if(/^(punch|day|config|meta|plan)\/[\w.:@+~-]+$/.test(k))mem[k]=v}catch(e){}
     await persist();try{localStorage.removeItem(OLD);localStorage.removeItem('misfichajes.lastBackup')}catch(e){}
   }
-  async function check(pw){try{const e=parseEnv(JSON.parse(localStorage.getItem(KEY)));await unseal(await derive(pw,e.salt,e.iter),e);return true}catch(x){return false}}
-  async function rekey(pw){await chain;const s=rnd(16);const k=await derive(pw,s,ITER);salt=s;iter=ITER;key=k;await persist()}
-  async function sealWithVault(obj){return seal(key,obj,salt,iter)}
+  async function check(pw){try{const e=parseEnv(JSON.parse(localStorage.getItem(KEY)));if(e.device)return false;await unseal(await derive(pw,e.salt,e.iter),e);return true}catch(x){return false}}
+  /* poner o cambiar contraseña: nueva sal y clave derivada; se elimina la clave del dispositivo */
+  async function rekey(pw){await chain;const s=rnd(16);const k=await derive(pw,s,ITER);salt=s;iter=ITER;key=k;await persist();await idbDel()}
+  /* quitar contraseña: clave nueva aleatoria y no exportable en este navegador */
+  async function toDevice(){await chain;const k=await newDeviceKey();await idbPut(k);key=k;salt=null;await persist()}
+  async function sealWithVault(obj){if(!salt)throw new Error('device');return seal(key,obj,salt,iter)}
+  async function sealWithPassword(obj,pw){const s=rnd(16);return seal(await derive(pw,s,ITER),obj,s,ITER)}
   async function unsealWithPassword(env,pw){const e=parseEnv(env);return unseal(await derive(pw,e.salt,e.iter),e)}
   function lock(){key=null;mem=null;try{sessionStorage.setItem('mf.locked','1')}catch(e){}location.reload()}
-  function wipe(){try{localStorage.removeItem(KEY);localStorage.removeItem(OLD);localStorage.removeItem('mf.fails')}catch(e){}location.reload()}
+  async function wipe(){try{localStorage.removeItem(KEY);localStorage.removeItem(OLD);localStorage.removeItem('mf.fails');localStorage.removeItem('mf.until')}catch(e){}await idbDel();location.reload()}
   const strong=pw=>typeof pw==='string'&&pw.length>=10;
   /* misma interfaz de base de datos que antes, sobre la memoria descifrada */
   function db(){
@@ -546,7 +592,7 @@ const V=(()=>{
       doc:id=>doc(col+'/'+(id||b64(rnd(9)).replace(/[+/=]/g,'x'))),path:col});
     return {doc,collection:c=>query(c)};
   }
-  return {has,usable,unlock,create,check,rekey,lock,wipe,strong,db,sealWithVault,unsealWithPassword,KEY};
+  return {has,usable,unlock,unlockDevice,create,check,rekey,toDevice,isDevice,envKdf,lock,wipe,strong,db,sealWithVault,sealWithPassword,unsealWithPassword,KEY};
 })();
 
 const saver={async save({filename,data}){
@@ -563,6 +609,8 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function gate(mode,msg){
   document.body.classList.add('locked');
+  if(mode==='nokey'){$('#main').innerHTML=`<div class="card lockc"><h2 style="margin:0 0 6px">No se puede abrir</h2><p class="muted">Los datos de este navegador están cifrados con una clave del propio navegador que ya no está (suele pasar si se borran los datos de Safari). Sin ella no se pueden descifrar.</p><p class="muted">Si tienes una copia de seguridad, puedes empezar de cero y restaurarla después.</p><label for="wp">Escribe BORRAR para empezar de cero</label><input id="wp" autocomplete="off"><div class="acts"><button class="a-out" id="wb" type="button">Borrar y empezar de cero</button></div></div>`;
+    $('#wb').addEventListener('click',()=>{if($('#wp').value.trim()==='BORRAR')V.wipe();else $('#wp').focus()});return}
   const setup=mode==='setup';
   $('#main').innerHTML=`<div class="card lockc"><h2 style="margin:0 0 6px">${setup?'Protege tus datos':'Mis fichajes está bloqueada'}</h2>
   <p class="muted" style="margin:0">${setup?'Crea una contraseña. Con ella se cifran todos tus datos en este móvil. <b>No se puede recuperar</b>: si la olvidas, los datos se pierden.':'Escribe tu contraseña para abrir la app.'}</p>
@@ -572,7 +620,7 @@ function gate(mode,msg){
   ${setup?'<label for="g2">Repítela</label><input type="password" id="g2" autocomplete="new-password" required><p class="muted" style="font-size:14px">Consejo: una frase de 3 o 4 palabras que no tengan que ver contigo es fácil de recordar y muy difícil de adivinar.</p>':''}
   <p class="warn" id="ge" style="min-height:22px;margin:8px 0 0">${esc(msg||'')}</p>
   <div class="acts"><button class="pri" type="submit">${setup?'Cifrar y empezar':'Desbloquear'}</button></div></form>
-  ${setup?'':'<button class="linkb" id="forgot" type="button">¿Has olvidado la contraseña?</button>'}</div>`;
+  ${setup?'<button class="linkb" id="nopw" type="button">Usar sin contraseña</button>':'<button class="linkb" id="forgot" type="button">¿Has olvidado la contraseña?</button>'}</div>`;
   const f=$('#gf');f.addEventListener('submit',async e=>{
     e.preventDefault();const b=f.querySelector('button');const pw=$('#g1').value;const err=m=>{$('#ge').textContent=m};
     if(setup){if(!V.strong(pw))return err('Mínimo 10 caracteres');if(pw!==$('#g2').value)return err('Las contraseñas no coinciden')}
@@ -582,6 +630,10 @@ function gate(mode,msg){
     catch(x){const n=+(localStorage.getItem('mf.fails')||0)+1;localStorage.setItem('mf.fails',n);if(n>=3)localStorage.setItem('mf.until',Date.now()+Math.min(300,2**(n-2))*1000);
       b.disabled=false;b.textContent=setup?'Cifrar y empezar':'Desbloquear';err(setup?'No se pudo cifrar en este navegador':'Contraseña incorrecta'+(n>=3?'. Espera unos segundos antes de reintentar':''))}
     $('#g1').value='';if($('#g2'))$('#g2').value='';
+  });
+  $('#nopw')?.addEventListener('click',()=>{
+    $('#main').querySelector('.lockc').insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:14px"><p style="margin:0">Sin contraseña, la app se abre directamente. Los datos se cifran igualmente con una clave que solo existe en este navegador, pero cualquiera con tu móvil desbloqueado podrá verlos. Puedes activar la contraseña cuando quieras en <b>Ajustes</b>.</p><div class="acts"><button class="pri" id="nopwok" type="button">Empezar sin contraseña</button></div></div>`);
+    $('#nopw').remove();$('#nopwok').addEventListener('click',async e=>{e.target.disabled=true;try{await V.create(null);start()}catch(x){e.target.disabled=false;$('#ge').textContent='No se pudo preparar el almacenamiento en este navegador'}});
   });
   $('#forgot')?.addEventListener('click',()=>{
     $('#main').querySelector('.lockc').insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:14px;border-color:var(--bad)"><p style="margin:0">La contraseña no se puede recuperar: nadie, ni siquiera tú, puede descifrar los datos sin ella. Puedes borrarlo todo y empezar de cero (y luego restaurar una copia de seguridad si la tienes y recuerdas su contraseña).</p><label for="wp">Escribe BORRAR para confirmar</label><input id="wp" autocomplete="off"><div class="acts"><button class="a-out" id="wb" type="button">Borrar todos los datos</button></div></div>`);
@@ -611,14 +663,16 @@ function start(){
   /* autobloqueo: inactividad o segundo plano */
   let last=Date.now(),hidAt=0;const mins=()=>(S.cfg.lock||5)*6e4;
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{last=Date.now()},{passive:true}));
-  setInterval(()=>{if(Date.now()-last>mins())V.lock()},15000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();document.body.classList.add('veil')}else{document.body.classList.remove('veil');if(hidAt&&Date.now()-hidAt>Math.min(mins(),12e4))V.lock();last=Date.now()}});
+  setInterval(()=>{if(!V.isDevice()&&Date.now()-last>mins())V.lock()},15000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();document.body.classList.add('veil')}else{document.body.classList.remove('veil');if(!V.isDevice()&&hidAt&&Date.now()-hidAt>Math.min(mins(),12e4))V.lock();last=Date.now()}});
   addEventListener('storage',e=>{if(e.key===V.KEY)V.lock()});
 }
 (()=>{
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(!window.isSecureContext||!V.usable()){S.ready=null;return render()}
-  gate(V.has()?'unlock':'setup');
+  if(!V.has())return gate('setup');
+  if(V.envKdf()==='DEVICE'){V.unlockDevice().then(start).catch(()=>gate('nokey'));return}
+  gate('unlock');
 })();
 }
